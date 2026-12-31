@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release Tag (e.g. v1.2.0)'
+        description: 'Release Tag (e.g. v2.0.0)'
         required: false
-        default: 'v1.2.0'
+        default: 'v2.0.0'
 
 permissions:
   contents: write
@@ -22,47 +22,37 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET 8 SDK
-        uses: actions/setup-dotnet@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
         with:
-          dotnet-version: '8.0.x'
+          version: 10
 
-      - name: Run Tests
-        run: dotnet test PortableHub.Tests/PortableHub.Tests.csproj -c Release --verbosity normal
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
 
-      - name: Publish Single-File Executable
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build frontend
+        run: pnpm run build
+
+      - name: Run Rust unit tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Package Light Portable release
         shell: pwsh
-        run: |
-          dotnet publish PortableHub.App/PortableHub.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o build_singlefile
-          Copy-Item "build_singlefile\PortableHub.App.exe" "PortableHub.exe"
-
-      - name: Publish Standalone Portable Package
-        shell: pwsh
-        run: |
-          dotnet publish PortableHub.App/PortableHub.App.csproj -c Release -r win-x64 --self-contained true -o build_standalone
-          Copy-Item "build_standalone\PortableHub.App.exe" "build_standalone\PortableHub.exe"
-          Copy-Item "build_standalone\PortableHub.App.runtimeconfig.json" "build_standalone\PortableHub.runtimeconfig.json"
-          Copy-Item "build_standalone\PortableHub.App.deps.json" "build_standalone\PortableHub.deps.json"
-          Compress-Archive -Path "build_standalone\*" -DestinationPath "PortableHub-Portable.zip" -CompressionLevel Optimal
-
-      - name: Install Inno Setup
-        shell: pwsh
-        run: choco install innosetup -y
-
-      - name: Build Installer (Inno Setup)
-        shell: pwsh
-        run: |
-          $clean_ver = "1.2.0"
-          if ($env:GITHUB_REF -like "refs/tags/v*") {
-            $clean_ver = $env:GITHUB_REF.Substring("refs/tags/v".Length)
-          } elseif ($env:GITHUB_REF -like "refs/tags/*") {
-            $clean_ver = $env:GITHUB_REF.Substring("refs/tags/".Length)
-          } elseif ("${{ inputs.tag_name }}") {
-            $clean_ver = "${{ inputs.tag_name }}".TrimStart("v").TrimStart("V")
-          }
-          $iscc = if (Get-Command iscc -ErrorAction SilentlyContinue) { "iscc" } else { "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
-          & $iscc "/DMyAppVersion=$clean_ver" "installer\PortableHub.iss"
-          Copy-Item "release\PortableHub-Setup-x64.exe" "PortableHub-Setup-x64.exe"
+        run: pwsh -File build_v2_packages.ps1 -Mode Light
 
       - name: Determine Release Tag
         id: get_tag
@@ -74,7 +64,7 @@ jobs:
           } elseif ("${{ inputs.tag_name }}") {
             $tag = "${{ inputs.tag_name }}"
           } else {
-            $tag = "v1.2.0"
+            $tag = "v2.0.0"
           }
           echo "tag=$tag" >> $env:GITHUB_OUTPUT
 
@@ -83,12 +73,10 @@ jobs:
         with:
           tag_name: ${{ steps.get_tag.outputs.tag }}
           files: |
-            PortableHub.exe
-            PortableHub-Portable.zip
-            PortableHub-Setup-x64.exe
+            release/PortableHub-v2-Portable-Light.zip
+            release/PortableHub-v2-Light/PortableHub.exe
           generate_release_notes: true
           draft: false
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-

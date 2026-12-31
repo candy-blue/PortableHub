@@ -1,19 +1,37 @@
-## Visual Studio / .NET
-[Bb]in/
-[Oo]bj/
-.vs/
-*.user
-*.suo
-*.userosscache
-*.sln.docstates
-
-## Data directories
-/data/
-release/
-*.phbackup
+# Logs
+logs
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
 
-## Agent / Local Tool Artifacts
+# Node / Vite / Frontend
+node_modules
+dist
+dist-ssr
+*.local
+
+# Rust / Tauri build artifacts
+src-tauri/target
+release
+webview2-fixed-runtime
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Portable Hub data & local artifacts
+/data/
+*.phbackup
 .agents/
 .codegraph/
 ORIGINAL_REQUEST.md

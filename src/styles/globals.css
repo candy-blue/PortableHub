@@ -1,0 +1,101 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@import "./tokens.css";
+@import "./animations.css";
+
+@layer base {
+  html,
+  body,
+  #app {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    accent-color: var(--accent);
+    font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable="true"] {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  :where(button, a, [tabindex="0"], input, select, textarea):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Standard scrollbar styling */
+  .app-scroll,
+  :root {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+}
+
+@layer components {
+  .n-modal.n-card {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-subtle) !important;
+    box-shadow: var(--shadow-lg) !important;
+  }
+
+  .n-modal-mask {
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+
+  /* Guarantee live reactive accent tinting on Naive UI Switches & RadioButtons */
+  .n-switch.n-switch--active .n-switch__rail {
+    background-color: var(--accent) !important;
+  }
+
+  /* Below-the-fold rendering optimization (paired with contain-intrinsic-size) */
+  .deferred-card-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 78px;
+  }
+
+  .deferred-list-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 66px;
+  }
+}
+
+/* Legacy WebKit/Blink fallback when scrollbar-color is unsupported */
+@supports not (scrollbar-color: auto) {
+  .app-scroll {
+    scrollbar-width: auto;
+  }
+
+  .app-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .app-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .app-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: var(--radius-full);
+  }
+
+  .app-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
+}
