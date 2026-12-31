@@ -53,6 +53,13 @@
     box-shadow: var(--shadow-lg) !important;
   }
 
+  .n-base-select-menu,
+  .n-dropdown-menu {
+    background-color: var(--bg-surface) !important;
+    border: 1px solid var(--border-subtle) !important;
+    box-shadow: var(--shadow-md) !important;
+  }
+
   .n-modal-mask {
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
