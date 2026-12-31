@@ -325,6 +325,9 @@ async function selectAndLaunch(software: Software, asAdmin = false) {
 }
 
 function handleGlobalKeydown(e: KeyboardEvent) {
+  if (document.body.dataset.recordingHotkey === "true") {
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
     libraryStore.wasSummonedByHotkey = false;

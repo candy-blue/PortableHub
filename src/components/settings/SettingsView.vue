@@ -423,19 +423,20 @@
 
                 <div class="flex items-center gap-3 pt-1">
                   <button
+                    ref="recordBtnRef"
                     type="button"
                     :disabled="!settingsStore.settings.hotkeyEnabled"
-                    @click="startRecording"
+                    @click="toggleRecording"
                     class="flex-1 h-11 px-4 rounded-xl border text-[15px] font-mono flex items-center justify-between transition-quick cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     :class="isRecording
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-strong)] ring-3 ring-[var(--accent-soft)]'
                       : 'border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent)]'"
                   >
                     <span>
-                      {{ isRecording ? "请按下组合键..." : displayHotkey }}
+                      {{ isRecording ? (recordingPreview || "请按下组合键（如 Ctrl + Alt + Space）") : displayHotkey }}
                     </span>
                     <span class="text-[12.5px] font-sans text-[var(--text-secondary)]">
-                      {{ isRecording ? "Esc 取消" : "点击录制新快捷键" }}
+                      {{ isRecording ? "Esc 取消" : "点击录制" }}
                     </span>
                   </button>
 
@@ -446,6 +447,55 @@
                   >
                     恢复默认
                   </NButton>
+                </div>
+
+                <!-- Live Registration Status Bar -->
+                <div
+                  v-if="settingsStore.settings.hotkeyEnabled && settingsStore.hotkeyStatus"
+                  class="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl text-[13px]"
+                  :class="settingsStore.hotkeyStatus.registered
+                    ? 'bg-[var(--status-running-bg)] text-[var(--status-running)]'
+                    : 'bg-[var(--status-danger-bg)] text-[var(--status-danger)]'"
+                >
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span
+                      class="w-2 h-2 rounded-full shrink-0"
+                      :class="settingsStore.hotkeyStatus.registered ? 'bg-[var(--status-running)]' : 'bg-[var(--status-danger)]'"
+                    ></span>
+                    <span class="truncate">
+                      {{
+                        settingsStore.hotkeyStatus.registered
+                          ? `已生效：${formatHotkeyDisplay(settingsStore.hotkeyStatus.activeHotkey || settingsStore.settings.globalHotkey)}`
+                          : (settingsStore.hotkeyStatus.lastError || "当前快捷键未注册生效，请更换组合或重试")
+                      }}
+                    </span>
+                  </div>
+                  <NButton
+                    v-if="!settingsStore.hotkeyStatus.registered"
+                    size="tiny"
+                    secondary
+                    @click="retryCurrentHotkey"
+                  >
+                    重试注册
+                  </NButton>
+                </div>
+
+                <!-- Quick Presets -->
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-[12.5px] text-[var(--text-tertiary)] shrink-0">快捷预设：</span>
+                  <button
+                    v-for="preset in HOTKEY_PRESETS"
+                    :key="preset"
+                    type="button"
+                    :disabled="!settingsStore.settings.hotkeyEnabled"
+                    @click="applyHotkey(preset)"
+                    class="h-7 px-2.5 rounded-lg border text-[12px] font-mono transition-quick cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    :class="settingsStore.settings.globalHotkey.toLowerCase() === preset.toLowerCase()
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-strong)] font-semibold'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-ribbon)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'"
+                  >
+                    {{ formatHotkeyDisplay(preset) }}
+                  </button>
                 </div>
 
                 <div class="h-px bg-[var(--border-subtle)]"></div>
@@ -1008,6 +1058,7 @@ import type {
 } from "@/types";
 
 const DEFAULT_HOTKEY = "Ctrl+Alt+Space";
+const HOTKEY_PRESETS = ["Ctrl+Alt+Space", "Alt+Space", "Ctrl+Shift+P", "Alt+Q"];
 const DEFAULT_REPO_URL = "https://github.com/candy-blue/PortableHub";
 
 const emit = defineEmits<{
@@ -1022,6 +1073,9 @@ const message = useMessage();
 
 const activeSection = ref<SettingsSectionKey>(libraryStore.settingsInitialSection || "appearance");
 const isRecording = ref(false);
+const recordingPreview = ref("");
+const recordBtnRef = ref<HTMLButtonElement | null>(null);
+let ignoreRecordClickUntil = 0;
 const dataInfo = ref<AppDataInfo | null>(null);
 const storageStats = ref<StorageStats | null>(null);
 const missingAnalysis = ref<MissingPathAnalysis | null>(null);
@@ -1044,6 +1098,8 @@ watch(
 watch(activeSection, section => {
   if (section === "data") {
     void loadDataDiagnostics();
+  } else if (section === "hotkeys") {
+    void settingsStore.refreshHotkeyStatus();
   }
 });
 
@@ -1121,8 +1177,12 @@ const previewDensityPadding = computed(() => {
 
 const appVersion = computed(() => dataInfo.value?.appVersion || "2.0.0");
 
+function formatHotkeyDisplay(spec: string): string {
+  return (spec || DEFAULT_HOTKEY).replace(/\+/g, " + ");
+}
+
 const displayHotkey = computed(() =>
-  (settingsStore.settings.globalHotkey || DEFAULT_HOTKEY).replace(/\+/g, " + ")
+  formatHotkeyDisplay(settingsStore.settings.globalHotkey || DEFAULT_HOTKEY)
 );
 
 const lastCheckedText = computed(() => {
@@ -1134,7 +1194,7 @@ const lastCheckedText = computed(() => {
 });
 
 function selectSection(key: SettingsSectionKey) {
-  stopRecording();
+  stopRecording(true);
   activeSection.value = key;
   libraryStore.settingsInitialSection = key;
 }
@@ -1184,26 +1244,69 @@ async function handleToggleAutoStart(enabled: boolean) {
 
 async function handleToggleHotkey(enabled: boolean) {
   try {
-    await settingsStore.saveSettings({ hotkeyEnabled: enabled });
+    await settingsStore.applyGlobalHotkey(
+      enabled,
+      settingsStore.settings.globalHotkey || DEFAULT_HOTKEY
+    );
     message.success(
       enabled ? `已启用全局快捷键 (${displayHotkey.value})` : "已停用全局快捷键"
     );
   } catch (err) {
+    void settingsStore.refreshHotkeyStatus();
     message.error(`${err}`);
   }
 }
 
-function formatKeyName(e: KeyboardEvent): string | null {
-  const code = e.code;
-  if (code === "Space") return "Space";
-  if (code === "Tab") return "Tab";
-  if (code === "Enter") return "Enter";
-  if (code === "Backquote") return "`";
+const MODIFIER_CODES = new Set([
+  "ControlLeft",
+  "ControlRight",
+  "AltLeft",
+  "AltRight",
+  "ShiftLeft",
+  "ShiftRight",
+  "MetaLeft",
+  "MetaRight",
+]);
+
+const CODE_KEY_MAP: Record<string, string> = {
+  Space: "Space",
+  Tab: "Tab",
+  Enter: "Enter",
+  NumpadEnter: "Enter",
+  Backspace: "Backspace",
+  Insert: "Insert",
+  Delete: "Delete",
+  Home: "Home",
+  End: "End",
+  PageUp: "PageUp",
+  PageDown: "PageDown",
+  ArrowUp: "Up",
+  ArrowDown: "Down",
+  ArrowLeft: "Left",
+  ArrowRight: "Right",
+  Backquote: "`",
+  Minus: "-",
+  Equal: "=",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Backslash: "\\",
+  Semicolon: ";",
+  Quote: "'",
+  Comma: ",",
+  Period: ".",
+  Slash: "/",
+};
+
+function formatKeyCode(code: string): string | null {
+  if (CODE_KEY_MAP[code]) return CODE_KEY_MAP[code];
   if (code.startsWith("Key") && code.length === 4) {
     return code.slice(3).toUpperCase();
   }
   if (code.startsWith("Digit") && code.length === 6) {
     return code.slice(5);
+  }
+  if (code.startsWith("Numpad") && code.length === 7 && /[0-9]/.test(code[6])) {
+    return code;
   }
   if (/^F([1-9]|1[0-2])$/.test(code)) {
     return code;
@@ -1211,64 +1314,115 @@ function formatKeyName(e: KeyboardEvent): string | null {
   return null;
 }
 
-function onRecordKeydown(e: KeyboardEvent) {
-  e.preventDefault();
-  e.stopPropagation();
-
-  if (e.key === "Escape") {
-    stopRecording();
-    return;
-  }
-
-  if (["Control", "Alt", "Shift", "Meta"].includes(e.key)) {
-    return;
-  }
-
+function collectActiveMods(e: KeyboardEvent): string[] {
   const mods: string[] = [];
   if (e.ctrlKey) mods.push("Ctrl");
   if (e.altKey) mods.push("Alt");
   if (e.shiftKey) mods.push("Shift");
   if (e.metaKey) mods.push("Win");
+  return mods;
+}
 
-  if (mods.length === 0) {
-    message.warning("请至少包含一个修饰键（Ctrl / Alt / Shift / Win）");
+function onRecordKeydown(e: KeyboardEvent) {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+
+  if (e.code === "Escape") {
+    ignoreRecordClickUntil = Date.now() + 250;
+    stopRecording(true);
+    recordBtnRef.value?.blur();
     return;
   }
 
-  const mainKey = formatKeyName(e);
+  const mods = collectActiveMods(e);
+  if (MODIFIER_CODES.has(e.code)) {
+    recordingPreview.value = mods.length > 0 ? `${mods.join(" + ")} + ...` : "";
+    return;
+  }
+
+  if (mods.length === 0) {
+    message.warning("请至少按住一个修饰键（Ctrl / Alt / Shift / Win）");
+    return;
+  }
+
+  // Always map via physical e.code so Chinese IME ("Process") never breaks recording
+  const mainKey = formatKeyCode(e.code);
   if (!mainKey) {
-    message.warning("暂不支持该按键，请尝试字母、数字、F1-F12 或 Space");
+    message.warning(`暂不支持该按键 (${e.code})，请尝试字母、数字、方向键、F1-F12 或 Space`);
     return;
   }
 
   const combo = [...mods, mainKey].join("+");
-  stopRecording();
+  ignoreRecordClickUntil = Date.now() + 250;
+  stopRecording(false);
+  recordBtnRef.value?.blur();
   void applyHotkey(combo);
+}
+
+function onRecordKeyup(e: KeyboardEvent) {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (!isRecording.value) return;
+  const mods = collectActiveMods(e);
+  recordingPreview.value = mods.length > 0 ? `${mods.join(" + ")} + ...` : "";
+}
+
+function onRecordWindowBlur() {
+  if (isRecording.value) {
+    stopRecording(true);
+  }
 }
 
 async function applyHotkey(combo: string) {
   try {
-    await settingsStore.saveSettings({ globalHotkey: combo, hotkeyEnabled: true });
-    message.success(`全局快捷键已更新为 ${combo.replace(/\+/g, " + ")}`);
+    await settingsStore.applyGlobalHotkey(true, combo);
+    message.success(`全局快捷键已更新并生效：${formatHotkeyDisplay(combo)}`);
   } catch (err) {
+    await settingsStore.resumeHotkey();
+    await settingsStore.refreshHotkeyStatus();
     message.error(`${err}`);
   }
+}
+
+async function retryCurrentHotkey() {
+  await applyHotkey(settingsStore.settings.globalHotkey || DEFAULT_HOTKEY);
 }
 
 async function resetHotkey() {
   await applyHotkey(DEFAULT_HOTKEY);
 }
 
+function toggleRecording() {
+  if (Date.now() < ignoreRecordClickUntil) return;
+  if (isRecording.value) {
+    stopRecording(true);
+    return;
+  }
+  startRecording();
+}
+
 function startRecording() {
   if (!settingsStore.settings.hotkeyEnabled || isRecording.value) return;
   isRecording.value = true;
+  recordingPreview.value = "";
+  document.body.dataset.recordingHotkey = "true";
+  void settingsStore.suspendHotkey();
   window.addEventListener("keydown", onRecordKeydown, true);
+  window.addEventListener("keyup", onRecordKeyup, true);
+  window.addEventListener("blur", onRecordWindowBlur);
 }
 
-function stopRecording() {
+function stopRecording(shouldResume = true) {
   if (!isRecording.value) return;
   isRecording.value = false;
+  recordingPreview.value = "";
+  delete document.body.dataset.recordingHotkey;
   window.removeEventListener("keydown", onRecordKeydown, true);
+  window.removeEventListener("keyup", onRecordKeyup, true);
+  window.removeEventListener("blur", onRecordWindowBlur);
+  if (shouldResume && settingsStore.settings.hotkeyEnabled) {
+    void settingsStore.resumeHotkey().then(() => settingsStore.refreshHotkeyStatus());
+  }
 }
 
 async function loadDataDiagnostics() {
@@ -1459,11 +1613,12 @@ function openScanner() {
 }
 
 function handleBack() {
-  stopRecording();
+  stopRecording(true);
   emit("back");
 }
 
 onMounted(async () => {
+  await settingsStore.refreshHotkeyStatus();
   if (!isTauri()) return;
   try {
     dataInfo.value = await invoke<AppDataInfo>("get_app_data_info");
@@ -1474,6 +1629,6 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
-  stopRecording();
+  stopRecording(true);
 });
 </script>

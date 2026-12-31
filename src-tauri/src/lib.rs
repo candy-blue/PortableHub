@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use backup::{BackupSummary, CleanupResult, MissingPathAnalysis, StorageStats};
 use chrono::Utc;
 use database::DbState;
-use hotkey::HotkeyManager;
+use hotkey::{HotkeyManager, HotkeyStatus};
 use models::{
     Category, DroppedAppProposal, IconUpdate, LaunchResult, Software, SoftwareScanCandidate,
 };
@@ -34,6 +34,40 @@ pub struct AppPaths {
     pub is_portable: bool,
 }
 
+#[cfg(windows)]
+fn force_window_foreground(window: &tauri::WebviewWindow) {
+    if let Ok(hwnd_wrapper) = window.hwnd() {
+        use windows_sys::Win32::Foundation::HWND;
+        use windows_sys::Win32::System::Threading::AttachThreadInput;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, SW_RESTORE,
+            SetForegroundWindow, ShowWindow,
+        };
+
+        let hwnd = hwnd_wrapper.0 as HWND;
+        unsafe {
+            ShowWindow(hwnd, SW_RESTORE);
+            let fore_hwnd = GetForegroundWindow();
+            if !fore_hwnd.is_null() && fore_hwnd != hwnd {
+                let fore_tid = GetWindowThreadProcessId(fore_hwnd, std::ptr::null_mut());
+                let target_tid = GetWindowThreadProcessId(hwnd, std::ptr::null_mut());
+                if fore_tid != 0 && target_tid != 0 && fore_tid != target_tid {
+                    AttachThreadInput(fore_tid, target_tid, 1);
+                    BringWindowToTop(hwnd);
+                    SetForegroundWindow(hwnd);
+                    AttachThreadInput(fore_tid, target_tid, 0);
+                } else {
+                    BringWindowToTop(hwnd);
+                    SetForegroundWindow(hwnd);
+                }
+            } else {
+                BringWindowToTop(hwnd);
+                SetForegroundWindow(hwnd);
+            }
+        }
+    }
+}
+
 fn show_main_window(app: &tauri::AppHandle, emit_quick_launch: bool) {
     let mut was_hidden = false;
     if let Some(window) = app.get_webview_window("main") {
@@ -42,7 +76,11 @@ fn show_main_window(app: &tauri::AppHandle, emit_quick_launch: bool) {
         was_hidden = !is_vis || is_min;
         let _ = window.unminimize();
         let _ = window.show();
+        let _ = window.set_always_on_top(true);
+        #[cfg(windows)]
+        force_window_foreground(&window);
         let _ = window.set_focus();
+        let _ = window.set_always_on_top(false);
     }
     if emit_quick_launch {
         let _ = app.emit(
@@ -434,10 +472,12 @@ fn update_settings(
 ) -> Result<UserSettings, String> {
     let prev = settings.get();
 
-    // 1. Validate & apply global hotkey first so failures abort cleanly before saving
+    // 1. Validate & apply global hotkey (also retry when enabled but not currently registered)
     let hotkey_changed = prev.hotkey_enabled != new_settings.hotkey_enabled
         || prev.global_hotkey != new_settings.global_hotkey;
-    if hotkey_changed {
+    let needs_hotkey_sync =
+        hotkey_changed || (new_settings.hotkey_enabled && !hotkey.status().registered);
+    if needs_hotkey_sync {
         if new_settings.hotkey_enabled {
             hotkey.register(&new_settings.global_hotkey)?;
         } else {
@@ -470,6 +510,44 @@ fn update_settings(
     }
 
     settings.save(new_settings)
+}
+
+#[tauri::command]
+fn get_hotkey_status(hotkey: State<'_, HotkeyManager>) -> HotkeyStatus {
+    hotkey.status()
+}
+
+#[tauri::command]
+fn set_global_hotkey(
+    settings: State<'_, SettingsState>,
+    hotkey: State<'_, HotkeyManager>,
+    enabled: bool,
+    combo: String,
+) -> Result<HotkeyStatus, String> {
+    let trimmed = combo.trim().to_string();
+    if enabled {
+        hotkey.register(&trimmed)?;
+    } else {
+        hotkey.unregister()?;
+    }
+
+    let mut cur = settings.get();
+    cur.hotkey_enabled = enabled;
+    if !trimmed.is_empty() {
+        cur.global_hotkey = trimmed;
+    }
+    settings.save(cur)?;
+    Ok(hotkey.status())
+}
+
+#[tauri::command]
+fn suspend_global_hotkey(hotkey: State<'_, HotkeyManager>) -> Result<(), String> {
+    hotkey.suspend()
+}
+
+#[tauri::command]
+fn resume_global_hotkey(hotkey: State<'_, HotkeyManager>) -> Result<(), String> {
+    hotkey.resume()
 }
 
 #[tauri::command]
@@ -926,6 +1004,10 @@ pub fn run() {
             inspect_dropped_paths,
             get_settings,
             update_settings,
+            get_hotkey_status,
+            set_global_hotkey,
+            suspend_global_hotkey,
+            resume_global_hotkey,
             hide_main_window,
             check_for_updates,
             open_external_url,

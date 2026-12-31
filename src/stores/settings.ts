@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { UpdateCheckResult, UserSettings } from "@/types";
+import type { HotkeyStatus, UpdateCheckResult, UserSettings } from "@/types";
 import { useThemeStore, type ThemeMode } from "./theme";
 import { useLibraryStore } from "./library";
 
@@ -78,6 +78,7 @@ export const useSettingsStore = defineStore("settings", () => {
   const loaded = ref(false);
   const updateInfo = ref<UpdateCheckResult | null>(null);
   const isCheckingUpdate = ref(false);
+  const hotkeyStatus = ref<HotkeyStatus | null>(null);
 
   const themeStore = useThemeStore();
 
@@ -234,14 +235,85 @@ export const useSettingsStore = defineStore("settings", () => {
     await invoke("open_external_url", { url });
   }
 
+  async function refreshHotkeyStatus(): Promise<HotkeyStatus | null> {
+    if (!isTauri()) {
+      const mock: HotkeyStatus = {
+        registered: settings.value.hotkeyEnabled,
+        activeHotkey: settings.value.hotkeyEnabled ? settings.value.globalHotkey : null,
+        lastError: null,
+      };
+      hotkeyStatus.value = mock;
+      return mock;
+    }
+    try {
+      const st = await invoke<HotkeyStatus>("get_hotkey_status");
+      hotkeyStatus.value = st;
+      return st;
+    } catch {
+      return null;
+    }
+  }
+
+  async function applyGlobalHotkey(enabled: boolean, combo: string): Promise<HotkeyStatus> {
+    const cleanCombo = combo.trim() || settings.value.globalHotkey || "Ctrl+Alt+Space";
+    if (!isTauri()) {
+      settings.value.hotkeyEnabled = enabled;
+      settings.value.globalHotkey = cleanCombo;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(settings.value));
+      } catch {
+        // Ignore storage quota error
+      }
+      const mock: HotkeyStatus = {
+        registered: enabled,
+        activeHotkey: enabled ? cleanCombo : null,
+        lastError: null,
+      };
+      hotkeyStatus.value = mock;
+      return mock;
+    }
+
+    const st = await invoke<HotkeyStatus>("set_global_hotkey", {
+      enabled,
+      combo: cleanCombo,
+    });
+    settings.value.hotkeyEnabled = enabled;
+    settings.value.globalHotkey = cleanCombo;
+    hotkeyStatus.value = st;
+    return st;
+  }
+
+  async function suspendHotkey(): Promise<void> {
+    if (!isTauri()) return;
+    try {
+      await invoke("suspend_global_hotkey");
+    } catch {
+      // Ignore suspend errors
+    }
+  }
+
+  async function resumeHotkey(): Promise<void> {
+    if (!isTauri()) return;
+    try {
+      await invoke("resume_global_hotkey");
+    } catch {
+      // Ignore resume errors
+    }
+  }
+
   return {
     settings,
     loaded,
     updateInfo,
     isCheckingUpdate,
     hasVisibleUpdate,
+    hotkeyStatus,
     loadSettings,
     saveSettings,
+    refreshHotkeyStatus,
+    applyGlobalHotkey,
+    suspendHotkey,
+    resumeHotkey,
     checkForUpdates,
     openExternalUrl,
   };

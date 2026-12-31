@@ -1,6 +1,6 @@
 [package]
 name = "portablehub-v2"
-version = "2.0.1"
+version = "2.0.2"
 description = "Modern Portable Software Launcher & Library"
 authors = ["candy-blue"]
 edition = "2021"

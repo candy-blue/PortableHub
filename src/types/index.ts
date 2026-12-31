@@ -80,6 +80,12 @@ export interface IconUpdate {
   iconPath: string;
 }
 
+export interface HotkeyStatus {
+  registered: boolean;
+  activeHotkey?: string | null;
+  lastError?: string | null;
+}
+
 export interface UserSettings {
   startWithWindows: boolean;
   startMinimizedToTray: boolean;
