@@ -148,6 +148,26 @@ export interface UpdateCheckResult {
   errorMessage?: string | null;
 }
 
+export type UpdateDownloadStage =
+  | "starting"
+  | "downloading"
+  | "verifying"
+  | "ready"
+  | "installing"
+  | "cancelled"
+  | "error";
+
+export interface UpdateDownloadProgress {
+  stage: UpdateDownloadStage;
+  downloadedBytes: number;
+  totalBytes?: number | null;
+  speedBytesPerSec: number;
+  percent: number;
+  filePath?: string | null;
+  fileName?: string | null;
+  message?: string | null;
+}
+
 export interface BackupSummary {
   filePath: string;
   categoriesCount: number;

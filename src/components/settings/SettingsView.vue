@@ -1039,15 +1039,15 @@
 
                   <div class="flex items-center gap-2">
                     <NButton
-                      v-if="settingsStore.updateInfo.downloadUrl"
+                      v-if="settingsStore.updateInfo.downloadUrl && !settingsStore.isDownloadingUpdate && settingsStore.downloadProgress?.stage !== 'ready'"
                       type="primary"
                       size="small"
-                      @click="settingsStore.openExternalUrl(settingsStore.updateInfo.downloadUrl!)"
+                      @click="handleStartInAppUpdate"
                     >
                       <template #icon>
                         <Download class="w-3.5 h-3.5" aria-hidden="true" />
                       </template>
-                      {{ settingsStore.updateInfo.assetName?.toLowerCase().endsWith('.exe') ? '下载安装版更新' : '下载便携版更新包' }}
+                      {{ isUpdateInstaller ? '立即下载并更新' : '软件内下载更新包' }}
                       <span v-if="settingsStore.updateInfo.assetSize" class="ml-1 opacity-85">
                         ({{ formatBytes(settingsStore.updateInfo.assetSize) }})
                       </span>
@@ -1060,7 +1060,7 @@
                       前往发布页
                     </NButton>
                     <NButton
-                      v-if="settingsStore.settings.skippedVersion !== settingsStore.updateInfo.latestVersion"
+                      v-if="settingsStore.settings.skippedVersion !== settingsStore.updateInfo.latestVersion && !settingsStore.isDownloadingUpdate"
                       quaternary
                       size="small"
                       @click="skipVersion(settingsStore.updateInfo.latestVersion)"
@@ -1070,13 +1070,152 @@
                   </div>
                 </div>
 
+                <!-- In-App Download Progress Panel -->
+                <div
+                  v-if="settingsStore.downloadProgress"
+                  class="p-3 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2.5"
+                >
+                  <!-- Active Download / Verifying -->
+                  <template v-if="['starting', 'downloading', 'verifying'].includes(settingsStore.downloadProgress.stage)">
+                    <div class="flex items-center justify-between gap-3 text-[13px]">
+                      <div class="flex items-center gap-2 min-w-0 text-[var(--text-primary)] font-medium">
+                        <RefreshCw class="w-3.5 h-3.5 text-[var(--accent)] animate-spin shrink-0" aria-hidden="true" />
+                        <span class="truncate">
+                          <template v-if="settingsStore.downloadProgress.stage === 'starting'">正在连接下载服务器...</template>
+                          <template v-else-if="settingsStore.downloadProgress.stage === 'verifying'">正在校验安装包完整性...</template>
+                          <template v-else>正在下载 {{ settingsStore.downloadProgress.fileName || settingsStore.updateInfo.assetName }}</template>
+                        </span>
+                      </div>
+                      <span
+                        v-if="settingsStore.downloadProgress.totalBytes"
+                        class="tabular-nums font-semibold text-[var(--accent-strong)] shrink-0"
+                      >
+                        {{ Math.round(settingsStore.downloadProgress.percent) }}%
+                      </span>
+                    </div>
+
+                    <div class="h-2 w-full rounded-full bg-[var(--bg-pill)] overflow-hidden">
+                      <div
+                        class="h-full rounded-full bg-[var(--accent)] transition-all duration-150"
+                        :class="!settingsStore.downloadProgress.totalBytes ? 'w-1/3 animate-pulse' : ''"
+                        :style="settingsStore.downloadProgress.totalBytes ? { width: `${Math.min(100, Math.max(2, settingsStore.downloadProgress.percent))}%` } : undefined"
+                      ></div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-3 text-[12px] text-[var(--text-secondary)]">
+                      <div class="flex items-center gap-2 tabular-nums">
+                        <span>
+                          {{ formatBytes(settingsStore.downloadProgress.downloadedBytes) }}
+                          <template v-if="settingsStore.downloadProgress.totalBytes">
+                            / {{ formatBytes(settingsStore.downloadProgress.totalBytes) }}
+                          </template>
+                        </span>
+                        <span v-if="settingsStore.downloadProgress.speedBytesPerSec > 0">
+                          · {{ formatBytes(settingsStore.downloadProgress.speedBytesPerSec) }}/s
+                        </span>
+                      </div>
+                      <NButton
+                        v-if="settingsStore.downloadProgress.stage !== 'verifying'"
+                        size="tiny"
+                        quaternary
+                        @click="handleCancelInAppUpdate"
+                      >
+                        取消下载
+                      </NButton>
+                    </div>
+                  </template>
+
+                  <!-- Installing -->
+                  <template v-else-if="settingsStore.downloadProgress.stage === 'installing'">
+                    <div class="flex items-center gap-2 text-[13px] font-medium text-[var(--accent-strong)]">
+                      <RefreshCw class="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                      <span>{{ settingsStore.downloadProgress.message || '下载完成，正在启动安装向导并退出当前窗口...' }}</span>
+                    </div>
+                  </template>
+
+                  <!-- Ready -->
+                  <template v-else-if="settingsStore.downloadProgress.stage === 'ready'">
+                    <div class="flex items-center justify-between gap-3 flex-wrap">
+                      <div class="flex items-center gap-2 text-[13px] font-medium text-[var(--status-running)] min-w-0">
+                        <ShieldCheck class="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span class="truncate">
+                          更新包已下载就绪：{{ settingsStore.downloadProgress.fileName }}
+                        </span>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <NButton
+                          v-if="isReadyExe"
+                          type="primary"
+                          size="small"
+                          @click="handleInstallDownloadedUpdate"
+                        >
+                          <template #icon>
+                            <PlayCircle class="w-3.5 h-3.5" aria-hidden="true" />
+                          </template>
+                          立即安装并重启
+                        </NButton>
+                        <NButton
+                          :type="isReadyExe ? 'default' : 'primary'"
+                          :secondary="isReadyExe"
+                          size="small"
+                          @click="handleRevealDownloadedUpdate"
+                        >
+                          <template #icon>
+                            <FolderOpen class="w-3.5 h-3.5" aria-hidden="true" />
+                          </template>
+                          打开所在目录
+                        </NButton>
+                      </div>
+                    </div>
+                  </template>
+
+                  <!-- Cancelled -->
+                  <template v-else-if="settingsStore.downloadProgress.stage === 'cancelled'">
+                    <div class="flex items-center justify-between gap-3 text-[12.5px] text-[var(--text-secondary)]">
+                      <span>已取消下载，你可以随时重新在软件内下载。</span>
+                    </div>
+                  </template>
+
+                  <!-- Error -->
+                  <template v-else-if="settingsStore.downloadProgress.stage === 'error'">
+                    <div class="flex items-center justify-between gap-3 flex-wrap">
+                      <span class="text-[12.5px] text-[var(--status-missing)] font-medium min-w-0 break-all">
+                        下载失败：{{ settingsStore.downloadProgress.message }}
+                      </span>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <NButton
+                          v-if="settingsStore.updateInfo.downloadUrl"
+                          type="primary"
+                          size="tiny"
+                          @click="handleStartInAppUpdate"
+                        >
+                          重试下载
+                        </NButton>
+                        <NButton
+                          v-if="settingsStore.updateInfo.downloadUrl"
+                          size="tiny"
+                          secondary
+                          @click="settingsStore.openExternalUrl(settingsStore.updateInfo.downloadUrl!)"
+                        >
+                          改用浏览器下载
+                        </NButton>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+
                 <div
                   v-if="settingsStore.updateInfo.releaseNotes"
                   class="app-scroll max-h-[200px] overflow-y-auto p-3 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[13px] text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed font-sans"
                 >{{ settingsStore.updateInfo.releaseNotes }}</div>
 
                 <div class="text-[12.5px] text-[var(--text-secondary)]">
-                  提示：安装版直接运行覆盖安装即可；便携版替换 <code class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] font-mono">PortableHub.exe</code> 即可。默认存储在 C 盘 AppData 的数据与设置会自动完整保留。
+                  <template v-if="isUpdateInstaller">
+                    提示：点击「立即下载并更新」将在软件内完成下载并自动启动安装向导覆盖升级，存储在 C 盘 AppData 的全部数据与设置均会完整保留。
+                  </template>
+                  <template v-else>
+                    提示：便携版将在软件内下载更新压缩包，下载完成后可一键定位文件并替换 <code class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] font-mono">PortableHub.exe</code>。默认存储在 C 盘 AppData 的数据与设置会自动完整保留。
+                  </template>
                 </div>
               </template>
 
@@ -1373,7 +1512,7 @@ const currentThemeLabel = computed(() => {
   return found ? found.label : "浅色";
 });
 
-const appVersion = computed(() => dataInfo.value?.appVersion || "2.2.1");
+const appVersion = computed(() => dataInfo.value?.appVersion || "2.3.0");
 
 function formatHotkeyDisplay(spec: string): string {
   return (spec || DEFAULT_HOTKEY).replace(/\+/g, " + ");
@@ -1784,7 +1923,17 @@ async function applyPathRepair(oldPref: string, newPref: string) {
   }
 }
 
+const isUpdateInstaller = computed(() =>
+  !!settingsStore.updateInfo?.assetName?.toLowerCase().endsWith(".exe")
+);
+
+const isReadyExe = computed(() => {
+  const name = settingsStore.downloadProgress?.fileName || settingsStore.downloadProgress?.filePath || "";
+  return name.toLowerCase().endsWith(".exe");
+});
+
 async function handleManualCheckUpdate() {
+  settingsStore.resetDownloadState();
   const res = await settingsStore.checkForUpdates(true);
   if (!res) return;
   if (res.errorMessage) {
@@ -1793,6 +1942,45 @@ async function handleManualCheckUpdate() {
     message.info(`发现新版本 ${res.latestVersion}`);
   } else {
     message.success(`当前已是最新版本 (${res.currentVersion})`);
+  }
+}
+
+async function handleStartInAppUpdate() {
+  try {
+    const saved = await settingsStore.startInAppUpdate(true);
+    if (saved && !saved.toLowerCase().endsWith(".exe")) {
+      message.success("更新包下载完成，点击「打开所在目录」即可解压替换");
+    }
+  } catch (err) {
+    const msg = String(err);
+    if (!msg.includes("已取消")) {
+      message.error(`软件内下载失败：${msg}`);
+    }
+  }
+}
+
+async function handleCancelInAppUpdate() {
+  try {
+    await settingsStore.cancelInAppUpdate();
+    message.info("已取消更新下载");
+  } catch (err) {
+    message.error(String(err));
+  }
+}
+
+async function handleInstallDownloadedUpdate() {
+  try {
+    await settingsStore.installDownloadedUpdate();
+  } catch (err) {
+    message.error(`启动安装程序失败：${err}`);
+  }
+}
+
+async function handleRevealDownloadedUpdate() {
+  try {
+    await settingsStore.revealDownloadedUpdate();
+  } catch (err) {
+    message.error(`打开目录失败：${err}`);
   }
 }
 

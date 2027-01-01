@@ -26,7 +26,7 @@ use settings::{SettingsState, UserSettings};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, LogicalSize, Manager, PhysicalPosition, Size, State, WindowEvent};
-use updater::UpdateCheckResult;
+use updater::{UpdateCheckResult, UpdateDownloadProgress};
 
 static HOTKEY_RECORDING: AtomicBool = AtomicBool::new(false);
 
@@ -759,6 +759,94 @@ async fn check_for_updates(
 }
 
 #[tauri::command]
+async fn download_update_package(
+    app: tauri::AppHandle,
+    url: String,
+    asset_name: Option<String>,
+    expected_size: Option<u64>,
+) -> Result<String, String> {
+    let saved = tauri::async_runtime::spawn_blocking(move || {
+        updater::download_update_asset(
+            &url,
+            asset_name.as_deref(),
+            expected_size,
+            |progress: UpdateDownloadProgress| {
+                let _ = app.emit("update-download-progress", &progress);
+            },
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    Ok(saved.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn cancel_update_download() -> Result<(), String> {
+    updater::cancel_download();
+    Ok(())
+}
+
+#[tauri::command]
+fn install_downloaded_update(app: tauri::AppHandle, file_path: String) -> Result<(), String> {
+    let target = Path::new(&file_path);
+    let file_name = target
+        .file_name()
+        .and_then(|n| n.to_str())
+        .map(|s| s.to_string());
+    let _ = app.emit(
+        "update-download-progress",
+        UpdateDownloadProgress {
+            stage: "installing".to_string(),
+            downloaded_bytes: 0,
+            total_bytes: None,
+            speed_bytes_per_sec: 0,
+            percent: 100.0,
+            file_path: Some(file_path.clone()),
+            file_name: file_name.clone(),
+            message: Some("正在启动安装向导并退出当前窗口...".to_string()),
+        },
+    );
+
+    if let Some(hk) = app.try_state::<HotkeyManager>() {
+        let _ = hk.suspend();
+    }
+
+    if let Err(err) = updater::launch_installer_exe(target) {
+        if let Some(hk) = app.try_state::<HotkeyManager>() {
+            let _ = hk.resume();
+        }
+        let _ = app.emit(
+            "update-download-progress",
+            UpdateDownloadProgress {
+                stage: "error".to_string(),
+                downloaded_bytes: 0,
+                total_bytes: None,
+                speed_bytes_per_sec: 0,
+                percent: 0.0,
+                file_path: Some(file_path),
+                file_name,
+                message: Some(err.clone()),
+            },
+        );
+        return Err(err);
+    }
+
+    let app_handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(350));
+        app_handle.exit(0);
+    });
+
+    Ok(())
+}
+
+#[tauri::command]
+fn reveal_file_in_explorer(file_path: String) -> Result<(), String> {
+    updater::reveal_in_explorer(Path::new(&file_path))
+}
+
+#[tauri::command]
 fn open_external_url(url: String) -> Result<(), String> {
     let trimmed = url.trim();
     if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
@@ -1289,6 +1377,10 @@ pub fn run() {
             set_hotkey_recording,
             hide_main_window,
             check_for_updates,
+            download_update_package,
+            cancel_update_download,
+            install_downloaded_update,
+            reveal_file_in_explorer,
             open_external_url,
             get_storage_stats,
             cleanup_orphan_icons,

@@ -1,7 +1,14 @@
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { HotkeyStatus, SurfaceStyleSetting, UpdateCheckResult, UserSettings } from "@/types";
+import { listen } from "@tauri-apps/api/event";
+import type {
+  HotkeyStatus,
+  SurfaceStyleSetting,
+  UpdateCheckResult,
+  UpdateDownloadProgress,
+  UserSettings,
+} from "@/types";
 import { useThemeStore, type ThemeMode } from "./theme";
 import { useLibraryStore } from "./library";
 
@@ -131,7 +138,16 @@ export const useSettingsStore = defineStore("settings", () => {
   const loaded = ref(false);
   const updateInfo = ref<UpdateCheckResult | null>(null);
   const isCheckingUpdate = ref(false);
+  const downloadProgress = ref<UpdateDownloadProgress | null>(null);
   const hotkeyStatus = ref<HotkeyStatus | null>(null);
+
+  let downloadListenerAttached = false;
+  let previewDownloadTimer: number | null = null;
+
+  const isDownloadingUpdate = computed(() => {
+    const st = downloadProgress.value?.stage;
+    return st === "starting" || st === "downloading" || st === "verifying" || st === "installing";
+  });
 
   const themeStore = useThemeStore();
 
@@ -205,6 +221,7 @@ export const useSettingsStore = defineStore("settings", () => {
       const remote = await invoke<UserSettings>("get_settings");
       settings.value = { ...DEFAULT_SETTINGS, ...remote };
       syncStoresFromSettings(settings.value);
+      void ensureDownloadListener();
     } catch (err) {
       console.error("Failed to load settings:", err);
       syncStoresFromSettings(settings.value);
@@ -254,10 +271,10 @@ export const useSettingsStore = defineStore("settings", () => {
 
     if (!isTauri()) {
       const mock: UpdateCheckResult = {
-        currentVersion: "v2.2.1",
-        latestVersion: "v2.2.1",
+        currentVersion: "v2.3.0",
+        latestVersion: "v2.3.0",
         hasUpdate: false,
-        releaseTitle: "v2.2.1",
+        releaseTitle: "v2.3.0",
         releaseNotes: "当前处于浏览器预览模式，桌面端将通过 GitHub 三级免限流通道检查最新版本。",
         releaseUrl: "https://github.com/candy-blue/PortableHub/releases",
         channel: "preview",
@@ -276,8 +293,8 @@ export const useSettingsStore = defineStore("settings", () => {
       return res;
     } catch (err) {
       const fallback: UpdateCheckResult = {
-        currentVersion: "v2.2.1",
-        latestVersion: "v2.2.1",
+        currentVersion: "v2.3.0",
+        latestVersion: "v2.3.0",
         hasUpdate: false,
         releaseUrl: "https://github.com/candy-blue/PortableHub/releases",
         channel: "error",
@@ -287,6 +304,172 @@ export const useSettingsStore = defineStore("settings", () => {
       return fallback;
     } finally {
       isCheckingUpdate.value = false;
+    }
+  }
+
+  async function ensureDownloadListener() {
+    if (downloadListenerAttached || !isTauri()) return;
+    downloadListenerAttached = true;
+    try {
+      await listen<UpdateDownloadProgress>(
+        "update-download-progress",
+        event => {
+          downloadProgress.value = event.payload;
+        }
+      );
+    } catch (err) {
+      downloadListenerAttached = false;
+      console.error("Failed to attach update download listener:", err);
+    }
+  }
+
+  function resetDownloadState() {
+    if (previewDownloadTimer !== null) {
+      window.clearInterval(previewDownloadTimer);
+      previewDownloadTimer = null;
+    }
+    downloadProgress.value = null;
+  }
+
+  async function installDownloadedUpdate(explicitPath?: string): Promise<void> {
+    const targetPath = explicitPath || downloadProgress.value?.filePath;
+    if (!targetPath) {
+      throw new Error("未找到已下载的安装包路径");
+    }
+    if (!isTauri()) {
+      downloadProgress.value = {
+        stage: "installing",
+        downloadedBytes: downloadProgress.value?.totalBytes || 0,
+        totalBytes: downloadProgress.value?.totalBytes || 0,
+        speedBytesPerSec: 0,
+        percent: 100,
+        filePath: targetPath,
+        fileName: downloadProgress.value?.fileName,
+        message: "预览模式：已模拟启动安装向导并退出。",
+      };
+      return;
+    }
+    await invoke("install_downloaded_update", { filePath: targetPath });
+  }
+
+  async function revealDownloadedUpdate(explicitPath?: string): Promise<void> {
+    const targetPath = explicitPath || downloadProgress.value?.filePath;
+    if (!targetPath || !isTauri()) return;
+    await invoke("reveal_file_in_explorer", { filePath: targetPath });
+  }
+
+  async function cancelInAppUpdate(): Promise<void> {
+    if (previewDownloadTimer !== null) {
+      window.clearInterval(previewDownloadTimer);
+      previewDownloadTimer = null;
+      downloadProgress.value = {
+        stage: "cancelled",
+        downloadedBytes: downloadProgress.value?.downloadedBytes || 0,
+        totalBytes: downloadProgress.value?.totalBytes || null,
+        speedBytesPerSec: 0,
+        percent: downloadProgress.value?.percent || 0,
+        fileName: downloadProgress.value?.fileName,
+        message: "已取消下载",
+      };
+      return;
+    }
+    if (!isTauri()) return;
+    await invoke("cancel_update_download");
+  }
+
+  async function startInAppUpdate(autoInstall = true): Promise<string | null> {
+    const info = updateInfo.value;
+    if (!info?.downloadUrl) {
+      throw new Error("未获取到可用的更新包直链");
+    }
+    if (isDownloadingUpdate.value) return null;
+
+    if (!isTauri()) {
+      const total = info.assetSize || 2_870_000;
+      const name = info.assetName || `PortableHub-${info.latestVersion}-Setup-x64.exe`;
+      let downloaded = 0;
+      downloadProgress.value = {
+        stage: "starting",
+        downloadedBytes: 0,
+        totalBytes: total,
+        speedBytesPerSec: 0,
+        percent: 0,
+        fileName: name,
+        message: "正在连接下载服务器...",
+      };
+      return await new Promise<string | null>(resolve => {
+        previewDownloadTimer = window.setInterval(() => {
+          downloaded = Math.min(total, downloaded + Math.round(total * 0.16));
+          const percent = Math.min(100, (downloaded / total) * 100);
+          if (downloaded >= total) {
+            if (previewDownloadTimer !== null) {
+              window.clearInterval(previewDownloadTimer);
+              previewDownloadTimer = null;
+            }
+            const fakePath = `C:\\Temp\\PortableHub-Updates\\${name}`;
+            downloadProgress.value = {
+              stage: "ready",
+              downloadedBytes: total,
+              totalBytes: total,
+              speedBytesPerSec: 1_900_000,
+              percent: 100,
+              filePath: fakePath,
+              fileName: name,
+              message: "预览模式：安装包已下载就绪",
+            };
+            resolve(fakePath);
+          } else {
+            downloadProgress.value = {
+              stage: "downloading",
+              downloadedBytes: downloaded,
+              totalBytes: total,
+              speedBytesPerSec: 1_900_000,
+              percent,
+              fileName: name,
+            };
+          }
+        }, 180);
+      });
+    }
+
+    await ensureDownloadListener();
+    downloadProgress.value = {
+      stage: "starting",
+      downloadedBytes: 0,
+      totalBytes: info.assetSize || null,
+      speedBytesPerSec: 0,
+      percent: 0,
+      fileName: info.assetName || null,
+      message: "正在连接下载服务器...",
+    };
+
+    try {
+      const savedPath = await invoke<string>("download_update_package", {
+        url: info.downloadUrl,
+        assetName: info.assetName || null,
+        expectedSize: info.assetSize || null,
+      });
+
+      const isExe = (info.assetName || savedPath).toLowerCase().endsWith(".exe");
+      if (autoInstall && isExe) {
+        await new Promise(resolve => window.setTimeout(resolve, 450));
+        await installDownloadedUpdate(savedPath);
+      }
+      return savedPath;
+    } catch (err) {
+      const msg = String(err);
+      if (downloadProgress.value?.stage !== "cancelled") {
+        downloadProgress.value = {
+          stage: "error",
+          downloadedBytes: downloadProgress.value?.downloadedBytes || 0,
+          totalBytes: downloadProgress.value?.totalBytes || info.assetSize || null,
+          speedBytesPerSec: 0,
+          percent: downloadProgress.value?.percent || 0,
+          fileName: downloadProgress.value?.fileName || info.assetName || null,
+          message: msg,
+        };
+      }
+      throw err;
     }
   }
 
@@ -379,6 +562,8 @@ export const useSettingsStore = defineStore("settings", () => {
     loaded,
     updateInfo,
     isCheckingUpdate,
+    downloadProgress,
+    isDownloadingUpdate,
     hasVisibleUpdate,
     hotkeyStatus,
     loadSettings,
@@ -389,6 +574,11 @@ export const useSettingsStore = defineStore("settings", () => {
     resumeHotkey,
     setHotkeyRecording,
     checkForUpdates,
+    startInAppUpdate,
+    cancelInAppUpdate,
+    installDownloadedUpdate,
+    revealDownloadedUpdate,
+    resetDownloadState,
     openExternalUrl,
   };
 });

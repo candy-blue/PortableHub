@@ -13,7 +13,7 @@ Set-Location $scriptDir
 
 $appVersion = ((Get-Content -Raw -Path (Join-Path $scriptDir "package.json") -Encoding UTF8) | ConvertFrom-Json).version
 if ([string]::IsNullOrWhiteSpace($appVersion)) {
-    $appVersion = "2.2.1"
+    $appVersion = "2.3.0"
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan
