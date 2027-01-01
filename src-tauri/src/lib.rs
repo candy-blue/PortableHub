@@ -14,10 +14,11 @@ pub mod startup;
 pub mod updater;
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use backup::{BackupSummary, CleanupResult, MissingPathAnalysis, StorageStats};
 use chrono::Utc;
 use database::DbState;
-use hotkey::{HotkeyManager, HotkeyStatus};
+use hotkey::{CaptureEvent, HotkeyManager, HotkeyStatus};
 use models::{
     Category, DroppedAppProposal, IconUpdate, LaunchResult, Software, SoftwareScanCandidate,
 };
@@ -26,6 +27,140 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, LogicalSize, Manager, PhysicalPosition, Size, State, WindowEvent};
 use updater::UpdateCheckResult;
+
+static HOTKEY_RECORDING: AtomicBool = AtomicBool::new(false);
+
+#[cfg(windows)]
+fn setup_webview_hotkey_interceptor(window: &tauri::WebviewWindow, app_handle: tauri::AppHandle) {
+    let _ = window.with_webview(move |wv| {
+        use webview2_com::AcceleratorKeyPressedEventHandler;
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
+            COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN,
+        };
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+            GetAsyncKeyState, GetKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+        };
+
+        let controller = wv.controller();
+        let mut token: i64 = 0;
+
+        let handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+            if !HOTKEY_RECORDING.load(Ordering::Acquire) {
+                return Ok(());
+            }
+            let Some(args) = args else {
+                return Ok(());
+            };
+
+            let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+            let mut vk: u32 = 0;
+            unsafe {
+                args.KeyEventKind(&mut kind)?;
+                args.VirtualKey(&mut vk)?;
+            }
+
+            let is_down = kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN
+                || kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN;
+            if !is_down {
+                return Ok(());
+            }
+
+            // Escape cancels recording immediately
+            if vk == 0x1B {
+                unsafe {
+                    args.SetHandled(true)?;
+                }
+                HOTKEY_RECORDING.store(false, Ordering::Release);
+                if let Some(hk) = app_handle.try_state::<HotkeyManager>() {
+                    let _ = hk.resume();
+                }
+                let _ = app_handle.emit("hotkey-capture-event", CaptureEvent::Cancelled);
+                return Ok(());
+            }
+
+            // Let pure modifier keys pass straight through to DOM keydown/keyup so single Alt/Ctrl/Shift/Win preview works reliably
+            let is_mod = matches!(
+                vk,
+                0x10 | 0x11 | 0x12 | 0x5B | 0x5C | 0xA0 | 0xA1 | 0xA2 | 0xA3 | 0xA4 | 0xA5
+            );
+            if is_mod {
+                return Ok(());
+            }
+
+            let mod_down = |key: u16| -> bool {
+                unsafe {
+                    ((GetKeyState(key as i32) as u16) & 0x8000) != 0
+                        || ((GetAsyncKeyState(key as i32) as u16) & 0x8000) != 0
+                }
+            };
+
+            let mut mods: Vec<&'static str> = Vec::with_capacity(4);
+            if mod_down(VK_CONTROL) {
+                mods.push("Ctrl");
+            }
+            if mod_down(VK_MENU)
+                || (kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN && vk != 0x79)
+            {
+                mods.push("Alt");
+            }
+            if mod_down(VK_SHIFT) {
+                mods.push("Shift");
+            }
+            if mod_down(VK_LWIN) || mod_down(VK_RWIN) {
+                mods.push("Win");
+            }
+
+            // Single non-modifier keys: block F1-F12 (e.g. F5 reload, F12 DevTools) during recording;
+            // let others (like Space) pass through to DOM so both preview/error paths work seamlessly.
+            if mods.is_empty() {
+                if (0x70..=0x7B).contains(&vk) {
+                    unsafe {
+                        args.SetHandled(true)?;
+                    }
+                    let _ = app_handle.emit(
+                        "hotkey-capture-event",
+                        CaptureEvent::Error(
+                            "请至少按住一个修饰键（Ctrl / Alt / Shift / Win）".to_string(),
+                        ),
+                    );
+                }
+                return Ok(());
+            }
+
+            // Intercept modifier combinations (Alt+Space, Alt+F4, Ctrl+W, Ctrl+R, Ctrl+Shift+I, etc.)
+            // before WebView2 or DefWindowProc can trigger system menus, reload, or window close.
+            unsafe {
+                args.SetHandled(true)?;
+            }
+
+            let Some(key_name) = hotkey::vk_to_key_name(vk) else {
+                let _ = app_handle.emit(
+                    "hotkey-capture-event",
+                    CaptureEvent::Error(format!(
+                        "暂不支持该按键 (0x{:02X})，请尝试字母、数字、方向键、F1-F12 或 Space",
+                        vk
+                    )),
+                );
+                return Ok(());
+            };
+
+            let combo = format!("{}+{}", mods.join("+"), key_name);
+            if let Err(err_msg) = hotkey::parse_hotkey(&combo) {
+                let _ = app_handle.emit("hotkey-capture-event", CaptureEvent::Error(err_msg));
+                return Ok(());
+            }
+
+            HOTKEY_RECORDING.store(false, Ordering::Release);
+            let _ = app_handle.emit("hotkey-capture-event", CaptureEvent::Complete(combo));
+            Ok(())
+        }));
+
+        unsafe {
+            let _ = controller.add_AcceleratorKeyPressed(&handler, &mut token);
+        }
+    });
+}
 
 pub struct AppPaths {
     pub db_path: PathBuf,
@@ -68,7 +203,7 @@ fn force_window_foreground(window: &tauri::WebviewWindow) {
     }
 }
 
-fn show_main_window(app: &tauri::AppHandle, emit_quick_launch: bool) {
+fn show_main_window(app: &tauri::AppHandle, open_search: bool, from_hotkey: bool) {
     let mut was_hidden = false;
     if let Some(window) = app.get_webview_window("main") {
         let is_vis = window.is_visible().unwrap_or(true);
@@ -82,11 +217,36 @@ fn show_main_window(app: &tauri::AppHandle, emit_quick_launch: bool) {
         let _ = window.set_focus();
         let _ = window.set_always_on_top(false);
     }
-    if emit_quick_launch {
+    if open_search || from_hotkey {
         let _ = app.emit(
             "hotkey-quick-launch",
-            serde_json::json!({ "wasHidden": was_hidden }),
+            serde_json::json!({
+                "wasHidden": was_hidden,
+                "openSearch": open_search,
+                "fromHotkey": from_hotkey,
+            }),
         );
+    }
+}
+
+fn is_windows_11() -> bool {
+    #[cfg(windows)]
+    {
+        use winreg::RegKey;
+        use winreg::enums::HKEY_LOCAL_MACHINE;
+        let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+        if let Ok(key) = hklm.open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion") {
+            if let Ok(build_str) = key.get_value::<String, _>("CurrentBuildNumber") {
+                if let Ok(build) = build_str.trim().parse::<u32>() {
+                    return build >= 22000;
+                }
+            }
+        }
+        false
+    }
+    #[cfg(not(windows))]
+    {
+        false
     }
 }
 
@@ -460,6 +620,7 @@ fn get_app_data_info(paths: State<'_, AppPaths>) -> serde_json::Value {
         "appVersion": updater::current_app_version(),
         "repoUrl": updater::REPO_WEB_URL,
         "releasesUrl": updater::RELEASES_WEB_URL,
+        "isWin11": is_windows_11(),
     })
 }
 
@@ -548,6 +709,24 @@ fn suspend_global_hotkey(hotkey: State<'_, HotkeyManager>) -> Result<(), String>
 #[tauri::command]
 fn resume_global_hotkey(hotkey: State<'_, HotkeyManager>) -> Result<(), String> {
     hotkey.resume()
+}
+
+#[tauri::command]
+fn set_hotkey_recording(
+    hotkey: State<'_, HotkeyManager>,
+    recording: bool,
+    resume: bool,
+) -> Result<(), String> {
+    if recording {
+        let _ = hotkey.suspend();
+        HOTKEY_RECORDING.store(true, Ordering::Release);
+    } else {
+        HOTKEY_RECORDING.store(false, Ordering::Release);
+        if resume {
+            let _ = hotkey.resume();
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -839,10 +1018,10 @@ fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "open" => show_main_window(app, false),
-            "quick-launch" => show_main_window(app, true),
+            "open" => show_main_window(app, false, false),
+            "quick-launch" => show_main_window(app, true, false),
             "check-updates" => {
-                show_main_window(app, false);
+                show_main_window(app, false, false);
                 let _ = app.emit("tray-check-updates", ());
             }
             "quit" => {
@@ -863,7 +1042,7 @@ fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
                 ..
             } = event
             {
-                show_main_window(tray.app_handle(), false);
+                show_main_window(tray.app_handle(), false, false);
             }
         });
 
@@ -899,12 +1078,37 @@ pub fn run() {
 
             let wake_handle = app.handle().clone();
             single_instance::start_activation_listener(move || {
-                show_main_window(&wake_handle, false);
+                show_main_window(&wake_handle, false, false);
             });
 
             let app_handle = app.handle().clone();
             let hotkey_manager = HotkeyManager::new(move || {
-                show_main_window(&app_handle, true);
+                let (open_search, close_to_tray) = app_handle
+                    .try_state::<SettingsState>()
+                    .map(|s| {
+                        let cur = s.get();
+                        (cur.hotkey_open_search, cur.close_to_tray)
+                    })
+                    .unwrap_or((false, true));
+
+                if !open_search {
+                    if let Some(window) = app_handle.get_webview_window("main") {
+                        let visible = window.is_visible().unwrap_or(false);
+                        let minimized = window.is_minimized().unwrap_or(false);
+                        let focused = window.is_focused().unwrap_or(false);
+                        if visible && !minimized && focused {
+                            if close_to_tray {
+                                let _ = window.hide();
+                            } else {
+                                let _ = window.minimize();
+                            }
+                            return;
+                        }
+                    }
+                    show_main_window(&app_handle, false, true);
+                } else {
+                    show_main_window(&app_handle, true, true);
+                }
             });
             if current_settings.hotkey_enabled {
                 if let Err(err) = hotkey_manager.register(&current_settings.global_hotkey) {
@@ -918,6 +1122,8 @@ pub fn run() {
 
             if let Some(window) = app.get_webview_window("main") {
                 restore_window_geometry(&window, &current_settings);
+                #[cfg(windows)]
+                setup_webview_hotkey_interceptor(&window, app.handle().clone());
             }
             apply_window_appearance(app.handle(), &current_settings);
 
@@ -968,6 +1174,14 @@ pub fn run() {
                     );
                 }
             }
+            WindowEvent::Focused(false) => {
+                if HOTKEY_RECORDING.swap(false, Ordering::AcqRel) {
+                    if let Some(hotkey) = window.app_handle().try_state::<HotkeyManager>() {
+                        let _ = hotkey.resume();
+                    }
+                    let _ = window.app_handle().emit("hotkey-capture-event", CaptureEvent::Cancelled);
+                }
+            }
             WindowEvent::CloseRequested { api, .. } => {
                 let mut should_hide = true;
                 if let Some(state) = window.app_handle().try_state::<SettingsState>() {
@@ -1008,6 +1222,7 @@ pub fn run() {
             set_global_hotkey,
             suspend_global_hotkey,
             resume_global_hotkey,
+            set_hotkey_recording,
             hide_main_window,
             check_for_updates,
             open_external_url,

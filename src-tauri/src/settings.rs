@@ -18,12 +18,16 @@ fn default_view_mode() -> String {
     "Grid".to_string()
 }
 
+fn default_tab() -> String {
+    "all".to_string()
+}
+
 fn default_card_size() -> String {
     "Medium".to_string()
 }
 
 fn default_accent_color() -> String {
-    "#6864f5".to_string()
+    "#4f46e5".to_string()
 }
 
 fn default_icon_size() -> u32 {
@@ -36,6 +40,10 @@ fn default_sort_by() -> String {
 
 fn default_launch_click_mode() -> String {
     "DoubleClick".to_string()
+}
+
+fn default_surface_style() -> String {
+    "Studio".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -53,16 +61,22 @@ pub struct UserSettings {
     pub hotkey_enabled: bool,
     #[serde(default = "default_hotkey")]
     pub global_hotkey: String,
+    #[serde(default)]
+    pub hotkey_open_search: bool,
     #[serde(default = "default_true")]
     pub hide_after_hotkey_launch: bool,
     #[serde(default)]
     pub hide_after_launch: bool,
     #[serde(default = "default_theme")]
     pub theme: String,
+    #[serde(default = "default_surface_style")]
+    pub surface_style: String,
     #[serde(default)]
     pub use_mica: bool,
     #[serde(default = "default_view_mode")]
     pub view_mode: String,
+    #[serde(default = "default_tab")]
+    pub default_tab: String,
     #[serde(default = "default_card_size")]
     pub card_size: String,
     #[serde(default = "default_sort_by")]
@@ -79,6 +93,8 @@ pub struct UserSettings {
     pub show_pinned_bar: bool,
     #[serde(default = "default_true")]
     pub show_footer_hints: bool,
+    #[serde(default)]
+    pub pinned_order: Vec<i64>,
     #[serde(default = "default_true")]
     pub auto_check_updates: bool,
     #[serde(default)]
@@ -106,11 +122,14 @@ impl Default for UserSettings {
             close_to_tray: true,
             hotkey_enabled: true,
             global_hotkey: default_hotkey(),
+            hotkey_open_search: false,
             hide_after_hotkey_launch: true,
             hide_after_launch: false,
             theme: default_theme(),
+            surface_style: default_surface_style(),
             use_mica: false,
             view_mode: default_view_mode(),
+            default_tab: default_tab(),
             card_size: default_card_size(),
             sort_by: default_sort_by(),
             launch_click_mode: default_launch_click_mode(),
@@ -119,6 +138,7 @@ impl Default for UserSettings {
             show_category: true,
             show_pinned_bar: true,
             show_footer_hints: true,
+            pinned_order: Vec::new(),
             auto_check_updates: true,
             skipped_version: None,
             last_update_check_at: None,
@@ -254,7 +274,11 @@ mod tests {
         let state = SettingsState::load(path.clone());
         let def = state.get();
         assert_eq!(def.global_hotkey, "Ctrl+Alt+Space");
+        assert!(!def.hotkey_open_search);
+        assert_eq!(def.surface_style, "Studio");
+        assert!(def.pinned_order.is_empty());
         assert_eq!(def.theme, "Light");
+        assert_eq!(def.default_tab, "all");
         assert_eq!(def.sort_by, "Custom");
         assert_eq!(def.launch_click_mode, "DoubleClick");
         assert!(def.hotkey_enabled);
@@ -268,9 +292,13 @@ mod tests {
         updated.minimize_to_tray = true;
         updated.close_to_tray = false;
         updated.global_hotkey = "Ctrl+Shift+P".into();
+        updated.hotkey_open_search = true;
         updated.theme = "Dark".into();
+        updated.surface_style = "Aura".into();
         updated.use_mica = true;
+        updated.pinned_order = vec![3, 1, 2];
         updated.view_mode = "List".into();
+        updated.default_tab = "category:2".into();
         updated.card_size = "Large".into();
         updated.sort_by = "LaunchCount".into();
         updated.launch_click_mode = "SingleClick".into();
@@ -294,16 +322,20 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             &path,
-            r##"{"theme":"Dark","accentColor":"#10b981","iconSize":48}"##,
+            r##"{"theme":"Dark","accentColor":"#10b981","iconSize":48,"fontFamily":"noto","fontScale":"Large"}"##,
         )
         .unwrap();
 
         let loaded = SettingsState::load(path).get();
         assert_eq!(loaded.theme, "Dark");
+        assert_eq!(loaded.surface_style, "Studio");
         assert_eq!(loaded.accent_color, "#10b981");
         assert_eq!(loaded.icon_size, 48);
+        assert_eq!(loaded.default_tab, "all");
         assert_eq!(loaded.sort_by, "Custom");
         assert_eq!(loaded.launch_click_mode, "DoubleClick");
+        assert!(!loaded.hotkey_open_search);
+        assert!(loaded.pinned_order.is_empty());
         assert!(loaded.show_pinned_bar);
         assert!(loaded.auto_check_updates);
 

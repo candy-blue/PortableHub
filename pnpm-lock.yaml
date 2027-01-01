@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@fontsource-variable/google-sans':
+        specifier: ^6.0.2
+        version: 6.0.2
       '@lucide/vue':
         specifier: ^1.48.0
         version: 1.48.0(vue@3.5.43(typescript@6.0.3))
@@ -83,6 +86,9 @@ packages:
 
   '@emotion/hash@0.8.0':
     resolution: {integrity: sha512-kBJtf7PH6aWwZ6fka3zQ0p6SBYzx4fl1LoZXE2RrnYST9Xljm7WfKJrU4g/Xr3Beg72MLrp1AWNUmuYJTL7Cow==}
+
+  '@fontsource-variable/google-sans@6.0.2':
+    resolution: {integrity: sha512-w4JIRX31Tn+q9fAtY0/9mU1WrwLwCQONBPXKiYGu/I/wlE+UMbMuGPpJEAxgFd33nsyzuXt+vBAfrkCLwmET9w==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -856,6 +862,8 @@ snapshots:
       vue: 3.5.43(typescript@6.0.3)
 
   '@emotion/hash@0.8.0': {}
+
+  '@fontsource-variable/google-sans@6.0.2': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { HotkeyStatus, UpdateCheckResult, UserSettings } from "@/types";
+import type { HotkeyStatus, SurfaceStyleSetting, UpdateCheckResult, UserSettings } from "@/types";
 import { useThemeStore, type ThemeMode } from "./theme";
 import { useLibraryStore } from "./library";
 
@@ -9,16 +9,48 @@ const STORAGE_KEY = "portablehub_settings_preview";
 const AUTO_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export const ACCENT_PRESETS: Array<{ name: string; hex: string }> = [
-  { name: "靛蓝", hex: "#6864f5" },
-  { name: "经典蓝", hex: "#3b82f6" },
-  { name: "天青", hex: "#0ea5e9" },
-  { name: "青碧", hex: "#10b981" },
-  { name: "翠绿", hex: "#22c55e" },
-  { name: "琥珀黄", hex: "#eab308" },
-  { name: "活力橙", hex: "#f97316" },
-  { name: "珊瑚红", hex: "#ef4444" },
-  { name: "兰花紫", hex: "#d946ef" },
-  { name: "雾蓝", hex: "#7c89c8" },
+  { name: "靛蓝", hex: "#4f46e5" },
+  { name: "谷歌蓝", hex: "#2563eb" },
+  { name: "晴空蓝", hex: "#0284c7" },
+  { name: "青黛", hex: "#0d9488" },
+  { name: "翠绿", hex: "#16a34a" },
+  { name: "琥珀", hex: "#d97706" },
+  { name: "落日橙", hex: "#ea580c" },
+  { name: "绯红", hex: "#e11d48" },
+  { name: "紫罗兰", hex: "#9333ea" },
+  { name: "极简石墨", hex: "#475569" },
+];
+
+export const SURFACE_STYLE_PRESETS: Array<{
+  value: SurfaceStyleSetting;
+  label: string;
+  badge: string;
+  desc: string;
+}> = [
+  {
+    value: "Studio",
+    label: "经典纯净 Studio",
+    badge: "默认",
+    desc: "平衡的留白、细腻投影与清爽层次",
+  },
+  {
+    value: "Aura",
+    label: "柔雾微光 Aura",
+    badge: "氛围",
+    desc: "主题色微光渲染，柔和圆角与光影",
+  },
+  {
+    value: "Glass",
+    label: "雾面玻璃 Glass",
+    badge: "毛玻璃",
+    desc: "磨砂半透玻璃质感，柔光底纹与高光描边",
+  },
+  {
+    value: "Crisp",
+    label: "锐利高效 Crisp",
+    badge: "极简",
+    desc: "清晰边框与紧凑圆角，低阴影高对比度",
+  },
 ];
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -28,19 +60,23 @@ export const DEFAULT_SETTINGS: UserSettings = {
   closeToTray: true,
   hotkeyEnabled: true,
   globalHotkey: "Ctrl+Alt+Space",
+  hotkeyOpenSearch: false,
   hideAfterHotkeyLaunch: true,
   hideAfterLaunch: false,
   theme: "Light",
+  surfaceStyle: "Studio",
   useMica: false,
   viewMode: "Grid",
+  defaultTab: "all",
   cardSize: "Medium",
   sortBy: "Custom",
   launchClickMode: "DoubleClick",
-  accentColor: "#6864f5",
+  accentColor: "#4f46e5",
   iconSize: 40,
   showCategory: true,
   showPinnedBar: true,
   showFooterHints: true,
+  pinnedOrder: [],
   autoCheckUpdates: true,
   skippedVersion: null,
   lastUpdateCheckAt: null,
@@ -48,21 +84,33 @@ export const DEFAULT_SETTINGS: UserSettings = {
 
 export function applyAccentVariables(hex: string, isDark: boolean) {
   const root = document.documentElement.style;
-  const color = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : "#6864f5";
+  const color = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : "#4f46e5";
   root.setProperty("--accent", color);
   if (isDark) {
-    root.setProperty("--accent-hover", `color-mix(in srgb, ${color} 85%, white)`);
-    root.setProperty("--accent-strong", `color-mix(in srgb, ${color} 78%, white)`);
-    root.setProperty("--accent-soft", `color-mix(in srgb, ${color} 20%, transparent)`);
-    root.setProperty("--accent-soft-hover", `color-mix(in srgb, ${color} 28%, transparent)`);
-    root.setProperty("--search-border", `color-mix(in srgb, ${color} 48%, transparent)`);
+    root.setProperty("--accent-hover", `color-mix(in srgb, ${color} 84%, white)`);
+    root.setProperty("--accent-strong", `color-mix(in srgb, ${color} 74%, white)`);
+    root.setProperty("--accent-soft", `color-mix(in srgb, ${color} 18%, transparent)`);
+    root.setProperty("--accent-soft-hover", `color-mix(in srgb, ${color} 26%, transparent)`);
+    root.setProperty("--accent-glow", `color-mix(in srgb, ${color} 32%, transparent)`);
+    root.setProperty("--accent-tint-canvas", `color-mix(in srgb, ${color} 5%, transparent)`);
+    root.setProperty("--accent-tint-chrome", `color-mix(in srgb, ${color} 8%, transparent)`);
+    root.setProperty("--search-border", `color-mix(in srgb, ${color} 52%, transparent)`);
   } else {
     root.setProperty("--accent-hover", `color-mix(in srgb, ${color} 88%, black)`);
-    root.setProperty("--accent-strong", `color-mix(in srgb, ${color} 82%, black)`);
-    root.setProperty("--accent-soft", `color-mix(in srgb, ${color} 13%, transparent)`);
-    root.setProperty("--accent-soft-hover", `color-mix(in srgb, ${color} 20%, transparent)`);
+    root.setProperty("--accent-strong", `color-mix(in srgb, ${color} 80%, black)`);
+    root.setProperty("--accent-soft", `color-mix(in srgb, ${color} 12%, transparent)`);
+    root.setProperty("--accent-soft-hover", `color-mix(in srgb, ${color} 19%, transparent)`);
+    root.setProperty("--accent-glow", `color-mix(in srgb, ${color} 24%, transparent)`);
+    root.setProperty("--accent-tint-canvas", `color-mix(in srgb, ${color} 4%, transparent)`);
+    root.setProperty("--accent-tint-chrome", `color-mix(in srgb, ${color} 6%, transparent)`);
     root.setProperty("--search-border", `color-mix(in srgb, ${color} 45%, transparent)`);
   }
+}
+
+export function applySurfaceStyleAttribute(style?: string | null) {
+  const valid: SurfaceStyleSetting =
+    style === "Aura" || style === "Glass" || style === "Crisp" ? style : "Studio";
+  document.documentElement.setAttribute("data-surface", valid);
 }
 
 export function applyMicaAttribute(enabled: boolean) {
@@ -92,10 +140,17 @@ export const useSettingsStore = defineStore("settings", () => {
   });
 
   watch(
-    () => [settings.value.accentColor, themeStore.isDark, settings.value.useMica] as const,
-    ([hex, isDark, useMica]) => {
+    () =>
+      [
+        settings.value.accentColor,
+        themeStore.isDark,
+        settings.value.useMica,
+        settings.value.surfaceStyle,
+      ] as const,
+    ([hex, isDark, useMica, surfaceStyle]) => {
       applyAccentVariables(hex, isDark);
       applyMicaAttribute(useMica);
+      applySurfaceStyleAttribute(surfaceStyle);
     },
     { immediate: true }
   );
@@ -118,8 +173,9 @@ export const useSettingsStore = defineStore("settings", () => {
     ) {
       libraryStore.sortBy = next.sortBy;
     }
-    applyAccentVariables(next.accentColor || "#6864f5", themeStore.isDark);
+    applyAccentVariables(next.accentColor || "#4f46e5", themeStore.isDark);
     applyMicaAttribute(!!next.useMica);
+    applySurfaceStyleAttribute(next.surfaceStyle || "Studio");
   }
 
   async function loadSettings() {
@@ -190,10 +246,10 @@ export const useSettingsStore = defineStore("settings", () => {
 
     if (!isTauri()) {
       const mock: UpdateCheckResult = {
-        currentVersion: "v2.0.0",
-        latestVersion: "v2.0.0",
+        currentVersion: "v2.1.0",
+        latestVersion: "v2.1.0",
         hasUpdate: false,
-        releaseTitle: "v2.0.0",
+        releaseTitle: "v2.1.0",
         releaseNotes: "当前处于浏览器预览模式，桌面端将通过 GitHub 三级免限流通道检查最新版本。",
         releaseUrl: "https://github.com/candy-blue/PortableHub/releases",
         channel: "preview",
@@ -212,8 +268,8 @@ export const useSettingsStore = defineStore("settings", () => {
       return res;
     } catch (err) {
       const fallback: UpdateCheckResult = {
-        currentVersion: "v2.0.0",
-        latestVersion: "v2.0.0",
+        currentVersion: "v2.1.0",
+        latestVersion: "v2.1.0",
         hasUpdate: false,
         releaseUrl: "https://github.com/candy-blue/PortableHub/releases",
         channel: "error",
@@ -301,6 +357,15 @@ export const useSettingsStore = defineStore("settings", () => {
     }
   }
 
+  async function setHotkeyRecording(recording: boolean, resume = true): Promise<void> {
+    if (!isTauri()) return;
+    try {
+      await invoke("set_hotkey_recording", { recording, resume });
+    } catch {
+      // Ignore recording state sync errors
+    }
+  }
+
   return {
     settings,
     loaded,
@@ -314,6 +379,7 @@ export const useSettingsStore = defineStore("settings", () => {
     applyGlobalHotkey,
     suspendHotkey,
     resumeHotkey,
+    setHotkeyRecording,
     checkForUpdates,
     openExternalUrl,
   };

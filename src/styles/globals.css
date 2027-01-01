@@ -3,7 +3,20 @@
 @import "./tokens.css";
 @import "./animations.css";
 
+@font-face {
+  font-family: "Google Sans Variable";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("@fontsource-variable/google-sans/files/google-sans-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+1FA-1FB, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-30A, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+2066-2069, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @layer base {
+  :root {
+    --font-sans: "Google Sans Variable", "Google Sans", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  }
+
   html,
   body,
   #app {
@@ -13,16 +26,24 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     accent-color: var(--accent);
-    font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-    font-size: 15px;
+    font-family: var(--font-sans);
+    font-size: 14.5px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   body {
     user-select: none;
     -webkit-user-select: none;
+  }
+
+  body[data-reordering="true"],
+  body[data-reordering="true"] * {
+    cursor: grabbing !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
   }
 
   input,
@@ -46,11 +67,28 @@
 }
 
 @layer components {
+  .glass-surface {
+    backdrop-filter: var(--glass-backdrop);
+    -webkit-backdrop-filter: var(--glass-backdrop);
+  }
+
+  .glass-chrome {
+    backdrop-filter: var(--glass-chrome-backdrop);
+    -webkit-backdrop-filter: var(--glass-chrome-backdrop);
+  }
+
+  .glass-ribbon {
+    backdrop-filter: var(--glass-ribbon-backdrop);
+    -webkit-backdrop-filter: var(--glass-ribbon-backdrop);
+  }
+
   .n-modal.n-card {
     background-color: var(--bg-surface) !important;
     color: var(--text-primary) !important;
     border: 1px solid var(--border-subtle) !important;
     box-shadow: var(--shadow-lg) !important;
+    backdrop-filter: var(--glass-chrome-backdrop);
+    -webkit-backdrop-filter: var(--glass-chrome-backdrop);
   }
 
   .n-base-select-menu,
@@ -58,6 +96,8 @@
     background-color: var(--bg-surface) !important;
     border: 1px solid var(--border-subtle) !important;
     box-shadow: var(--shadow-md) !important;
+    backdrop-filter: var(--glass-chrome-backdrop);
+    -webkit-backdrop-filter: var(--glass-chrome-backdrop);
   }
 
   .n-modal-mask {

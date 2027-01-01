@@ -2,7 +2,7 @@
   <div class="h-full">
     <!-- Empty State -->
     <div v-if="softwareList.length === 0" class="py-16 flex items-center justify-center">
-      <div class="w-full max-w-md px-8 py-10 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col items-center text-center gap-4">
+      <div class="w-full max-w-md px-8 py-10 rounded-2xl bg-[var(--bg-surface)] glass-surface border border-[var(--border-subtle)] shadow-[var(--shadow-card)] flex flex-col items-center text-center gap-4">
         <div class="w-16 h-16 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center">
           <Inbox class="w-7 h-7" aria-hidden="true" />
         </div>
@@ -45,21 +45,22 @@
     <!-- Elevated Grouped List Surface -->
     <div
       v-else
-      class="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)] divide-y divide-[var(--border-subtle)] overflow-hidden"
+      ref="listRef"
+      class="rounded-[var(--surface-radius-panel)] bg-[var(--bg-surface)] glass-surface border border-[var(--border-subtle)] shadow-[var(--shadow-card)] divide-y divide-[var(--border-subtle)] overflow-hidden"
     >
       <div
         v-for="(item, index) in softwareList"
         :key="item.id"
+        :data-reorder-id="item.id"
         tabindex="0"
         role="button"
-        :draggable="libraryStore.canCustomDragSort"
         :aria-label="`${item.name}（${isDoubleClickMode ? '双击启动' : '单击启动'}）`"
-        class="group flex items-center justify-between gap-4 px-5 py-3.5 transition-quick cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]"
+        class="group relative flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-[var(--bg-subtle)] transition-quick cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]"
         :class="[
           index < 24 ? 'stagger-item' : 'deferred-list-item',
-          selectedId === item.id ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--bg-subtle)]',
+          draggingId === item.id ? 'opacity-40' : '',
           dragOverId === item.id && draggingId !== item.id ? 'ring-2 ring-inset ring-[var(--accent)]' : '',
-          { 'opacity-75': item.isMissing },
+          { 'opacity-75': item.isMissing && draggingId !== item.id },
         ]"
         :style="index < 24 ? { '--stagger-index': index } : undefined"
         @click="handleRowPrimaryClick($event, item.id)"
@@ -67,23 +68,19 @@
         @keydown.enter.prevent="handleLaunch(item.id, !!$event.ctrlKey)"
         @keydown.f2.prevent="libraryStore.openEditModal(item)"
         @contextmenu.prevent="handleContextMenu($event, item)"
-        @dragstart="handleDragStart($event, item.id)"
-        @dragover.prevent="dragOverId = item.id"
-        @dragleave="dragOverId === item.id && (dragOverId = null)"
-        @drop.prevent="handleDropItem(item.id)"
-        @dragend="clearDrag"
+        @pointerdown="onItemPointerDown($event, item.id)"
       >
         <!-- Left: Optional Grip + Icon + Title + Category + Path/Desc -->
         <div class="flex items-center gap-3.5 min-w-0 flex-1">
           <GripVertical
-            v-if="libraryStore.canCustomDragSort"
+            v-if="libraryStore.canDragSort"
             class="w-4 h-4 text-[var(--text-tertiary)] opacity-40 group-hover:opacity-90 cursor-grab shrink-0 -ml-1.5"
             aria-hidden="true"
           />
 
           <div
-            class="rounded-xl flex items-center justify-center shrink-0 overflow-hidden"
-            :class="hasRealIcon(item) ? 'bg-[var(--bg-icon-well)] p-1.5 border border-[var(--border-subtle)]/60' : 'border font-bold text-[15px]'"
+            class="rounded-[var(--surface-radius-well)] flex items-center justify-center shrink-0 overflow-hidden"
+            :class="hasRealIcon(item) ? 'p-1.5 border border-[var(--border-subtle)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]' : 'border font-bold text-[15px]'"
             :style="getRowIconBoxStyle(item)"
           >
             <img
@@ -99,14 +96,14 @@
 
           <div class="min-w-0 flex-1 space-y-0.5">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="text-[15px] font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-strong)] truncate transition-quick">
+              <span class="text-[14.5px] font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-strong)] truncate transition-quick">
                 {{ item.name }}
               </span>
               <span
                 v-if="item.isRunning"
                 class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11.5px] font-medium bg-[var(--status-running-bg)] text-[var(--status-running)] shrink-0"
               >
-                <span class="w-1.5 h-1.5 rounded-full bg-[var(--status-running)]" aria-hidden="true"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-[var(--status-running)] ring-2 ring-[var(--status-running-bg)]" aria-hidden="true"></span>
                 运行中
               </span>
               <Shield
@@ -126,7 +123,7 @@
             <div class="flex items-center gap-2.5 min-w-0 text-[13px] text-[var(--text-secondary)]">
               <span
                 v-if="settingsStore.settings.showCategory"
-                class="px-2 py-0.5 rounded-md bg-[var(--bg-pill)] text-[var(--text-secondary)] text-[12px] shrink-0"
+                class="px-2 py-0.5 rounded-md bg-[var(--bg-pill)] text-[var(--text-secondary)] text-[12.5px] shrink-0"
               >
                 {{ item.categoryName || "其他" }}
               </span>
@@ -146,8 +143,9 @@
             {{ item.launchCount }} 次
           </span>
 
-          <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+          <div data-no-drag class="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
             <button
+              data-no-drag
               type="button"
               @click.stop="libraryStore.openFolder(item.exePath)"
               class="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle-hover)] transition-quick cursor-pointer"
@@ -157,6 +155,7 @@
               <FolderOpen class="w-4 h-4" aria-hidden="true" />
             </button>
             <button
+              data-no-drag
               type="button"
               @click.stop="libraryStore.openEditModal(item)"
               class="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle-hover)] transition-quick cursor-pointer"
@@ -166,6 +165,7 @@
               <Edit3 class="w-4 h-4" aria-hidden="true" />
             </button>
             <button
+              data-no-drag
               type="button"
               @click.stop="handleLaunch(item.id, !!$event.ctrlKey)"
               class="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-quick cursor-pointer"
@@ -177,6 +177,7 @@
           </div>
 
           <button
+            data-no-drag
             type="button"
             @click.stop="libraryStore.toggleFavorite(item.id)"
             class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-[var(--bg-subtle-hover)] transition-quick cursor-pointer"
@@ -238,14 +239,10 @@ import {
 import { useLibraryStore } from "@/stores/library";
 import { useSettingsStore } from "@/stores/settings";
 import { getAvatarTone, resolveIconSrc } from "@/utils/icon";
+import { usePointerReorder } from "@/composables/usePointerReorder";
 
 defineProps<{
   softwareList: Software[];
-  selectedId?: number | null;
-}>();
-
-const emit = defineEmits<{
-  (e: "select", id: number): void;
 }>();
 
 const libraryStore = useLibraryStore();
@@ -254,8 +251,20 @@ const dialog = useDialog();
 const message = useMessage();
 
 const brokenIcons = ref<Set<string>>(new Set());
-const draggingId = ref<number | null>(null);
-const dragOverId = ref<number | null>(null);
+const listRef = ref<HTMLElement | null>(null);
+
+const { draggingId, dragOverId, onItemPointerDown } = usePointerReorder({
+  containerRef: listRef,
+  axis: "y",
+  disabled: () => !libraryStore.canDragSort,
+  onReorder: (fromId, toId) => {
+    void libraryStore.reorderSoftware(fromId, toId).then(switched => {
+      if (switched) {
+        message.info("已切换为自定义排序");
+      }
+    });
+  },
+});
 
 const isDoubleClickMode = computed(
   () => settingsStore.settings.launchClickMode === "DoubleClick"
@@ -273,7 +282,11 @@ function getRowIconBoxStyle(item: Software) {
   const size = settingsStore.settings.iconSize || 40;
   const px = `${size}px`;
   if (hasRealIcon(item)) {
-    return { width: px, height: px };
+    return {
+      width: px,
+      height: px,
+      backgroundImage: "var(--icon-well-bg)",
+    };
   }
   const tone = getAvatarTone(item.name);
   return {
@@ -293,14 +306,12 @@ function markIconBroken(iconPath?: string | null) {
 }
 
 function handleRowPrimaryClick(e: MouseEvent, id: number) {
-  emit("select", id);
   if (!isDoubleClickMode.value) {
     void handleLaunch(id, !!e.ctrlKey);
   }
 }
 
 function handleRowDoubleClick(e: MouseEvent, id: number) {
-  emit("select", id);
   if (isDoubleClickMode.value) {
     void handleLaunch(id, !!e.ctrlKey);
   }
@@ -311,29 +322,6 @@ async function handleLaunch(id: number, forceAdmin = false) {
   if (!res.success && res.message) {
     message.error(res.message);
   }
-}
-
-function handleDragStart(e: DragEvent, id: number) {
-  if (!libraryStore.canCustomDragSort) return;
-  draggingId.value = id;
-  emit("select", id);
-  if (e.dataTransfer) {
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", String(id));
-  }
-}
-
-function handleDropItem(targetId: number) {
-  const fromId = draggingId.value;
-  clearDrag();
-  if (fromId !== null && fromId !== targetId) {
-    void libraryStore.reorderSoftware(fromId, targetId);
-  }
-}
-
-function clearDrag() {
-  draggingId.value = null;
-  dragOverId.value = null;
 }
 
 const activeSoftware = ref<Software | null>(null);
@@ -402,7 +390,6 @@ const dropdownOptions = computed<DropdownOption[]>(() => {
 });
 
 function handleContextMenu(e: MouseEvent, item: Software) {
-  emit("select", item.id);
   activeSoftware.value = item;
   showContextMenu.value = false;
   nextTick(() => {

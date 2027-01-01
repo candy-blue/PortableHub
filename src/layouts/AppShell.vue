@@ -1,6 +1,7 @@
 <template>
   <div
     class="h-screen w-screen flex flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] border border-[var(--border-subtle)] select-none"
+    style="background-image: var(--canvas-bg-image);"
   >
     <!-- Slim Frameless Window Caption Bar -->
     <TopBar />
@@ -14,7 +15,10 @@
     <!-- Main App Center View -->
     <template v-else>
       <!-- 1. Compact Single-Row Top Toolbar -->
-      <header class="px-6 py-2.5 bg-[var(--bg-chrome)] border-b border-[var(--border-subtle)] flex items-center gap-4 shrink-0">
+      <header
+        class="px-6 py-2.5 bg-[var(--bg-chrome)] glass-chrome border-b border-[var(--border-subtle)] flex items-center gap-4 shrink-0"
+        style="background-image: var(--chrome-bg-image);"
+      >
         <!-- Brand Identity (Original app.png) -->
         <div class="flex items-center gap-2.5 shrink-0">
           <img
@@ -30,7 +34,7 @@
         <!-- Search Input with Ctrl+K Trigger -->
         <div class="flex-1 max-w-[440px] min-w-[180px]">
           <div
-            class="h-10 px-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-strong)] focus-within:border-[var(--accent)] focus-within:ring-3 focus-within:ring-[var(--accent-soft)] flex items-center gap-2.5 transition-quick"
+            class="h-10 px-3.5 rounded-[var(--surface-radius-btn)] bg-[var(--bg-surface)] glass-surface border border-[var(--border-strong)] shadow-[var(--search-inner-shadow)] focus-within:border-[var(--accent)] focus-within:ring-3 focus-within:ring-[var(--accent-soft)] focus-within:shadow-[0_0_0_1px_var(--accent),0_4px_12px_-4px_var(--accent-glow)] flex items-center gap-2.5 transition-quick"
           >
             <Search class="w-4 h-4 text-[var(--text-tertiary)] shrink-0" aria-hidden="true" />
             <input
@@ -81,7 +85,7 @@
           <button
             type="button"
             @click="libraryStore.openAddModal"
-            class="h-9.5 px-3.5 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft-hover)] text-[var(--accent-strong)] text-[14px] font-semibold inline-flex items-center gap-1.5 transition-quick active:scale-[0.98] cursor-pointer"
+            class="h-9.5 px-4 rounded-[var(--surface-radius-btn)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[14px] font-semibold inline-flex items-center gap-1.5 shadow-[0_2px_10px_-2px_var(--accent-glow)] transition-quick active:scale-[0.97] cursor-pointer"
           >
             <Plus class="w-4 h-4" aria-hidden="true" />
             <span class="hidden md:inline">添加应用</span>
@@ -161,23 +165,23 @@
 
       <!-- 2. Horizontal Category Navigation Tabs (Supports Drag Reorder & Right-Click Edit) -->
       <nav
-        class="px-6 bg-[var(--bg-chrome)] border-b border-[var(--border-subtle)] flex items-center gap-1.5 overflow-x-auto app-scroll shrink-0"
+        class="px-6 py-1.5 bg-[var(--bg-chrome)] glass-chrome border-b border-[var(--border-subtle)] flex items-center gap-1 overflow-x-auto app-scroll shrink-0"
         aria-label="分类导航"
       >
         <button
           type="button"
           @click="libraryStore.selectNav('all')"
           :aria-current="libraryStore.selectedNav === 'all' ? 'page' : undefined"
-          class="relative px-3 py-2.5 text-[14px] inline-flex items-center gap-1.5 transition-quick cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] rounded-t-lg"
+          class="relative px-3 py-1.5 text-[14px] inline-flex items-center gap-1.5 transition-quick cursor-pointer shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]"
           :class="libraryStore.selectedNav === 'all'
-            ? 'text-[var(--accent-strong)] font-semibold'
-            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'"
+            ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)] font-semibold'
+            : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--text-primary)] font-medium'"
         >
           <span>全部</span>
           <span class="text-[11.5px] opacity-70 tabular-nums">{{ libraryStore.softwareList.length }}</span>
           <span
             v-if="libraryStore.selectedNav === 'all'"
-            class="absolute left-2.5 right-2.5 bottom-0 h-[2.5px] rounded-full bg-[var(--accent)]"
+            class="absolute left-3 right-3 bottom-0 h-[2px] rounded-full bg-[var(--accent)]"
           ></span>
         </button>
 
@@ -185,17 +189,17 @@
           type="button"
           @click="libraryStore.selectNav('favorites')"
           :aria-current="libraryStore.selectedNav === 'favorites' ? 'page' : undefined"
-          class="relative px-3 py-2.5 text-[14px] inline-flex items-center gap-1.5 transition-quick cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] rounded-t-lg"
+          class="relative px-3 py-1.5 text-[14px] inline-flex items-center gap-1.5 transition-quick cursor-pointer shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]"
           :class="libraryStore.selectedNav === 'favorites'
-            ? 'text-[var(--accent-strong)] font-semibold'
-            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'"
+            ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)] font-semibold'
+            : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--text-primary)] font-medium'"
         >
           <Star class="w-3.5 h-3.5" :class="libraryStore.selectedNav === 'favorites' ? 'fill-current' : ''" aria-hidden="true" />
           <span>收藏</span>
           <span v-if="libraryStore.favoritesCount > 0" class="text-[11.5px] opacity-70 tabular-nums">{{ libraryStore.favoritesCount }}</span>
           <span
             v-if="libraryStore.selectedNav === 'favorites'"
-            class="absolute left-2.5 right-2.5 bottom-0 h-[2.5px] rounded-full bg-[var(--accent)]"
+            class="absolute left-3 right-3 bottom-0 h-[2px] rounded-full bg-[var(--accent)]"
           ></span>
         </button>
 
@@ -203,67 +207,69 @@
           type="button"
           @click="libraryStore.selectNav('recent')"
           :aria-current="libraryStore.selectedNav === 'recent' ? 'page' : undefined"
-          class="relative px-3 py-2.5 text-[14px] inline-flex items-center gap-1.5 transition-quick cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] rounded-t-lg"
+          class="relative px-3 py-1.5 text-[14px] inline-flex items-center gap-1.5 transition-quick cursor-pointer shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]"
           :class="libraryStore.selectedNav === 'recent'
-            ? 'text-[var(--accent-strong)] font-semibold'
-            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'"
+            ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)] font-semibold'
+            : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--text-primary)] font-medium'"
         >
           <Clock class="w-3.5 h-3.5" aria-hidden="true" />
           <span>最近</span>
           <span
             v-if="libraryStore.selectedNav === 'recent'"
-            class="absolute left-2.5 right-2.5 bottom-0 h-[2.5px] rounded-full bg-[var(--accent)]"
+            class="absolute left-3 right-3 bottom-0 h-[2px] rounded-full bg-[var(--accent)]"
           ></span>
         </button>
 
-        <span class="w-px h-4 bg-[var(--border-subtle)] mx-1 shrink-0" aria-hidden="true"></span>
+        <span class="w-px h-4 bg-[var(--border-subtle)] mx-1.5 shrink-0" aria-hidden="true"></span>
 
         <div
-          v-for="cat in libraryStore.categories"
-          :key="cat.id"
-          class="group relative inline-flex items-center shrink-0"
-          :draggable="true"
-          @dragstart="onCategoryDragStart($event, cat.id)"
-          @dragover.prevent="dragOverCategoryId = cat.id"
-          @dragleave="onCategoryDragLeave(cat.id)"
-          @drop.prevent="onCategoryDrop(cat.id)"
-          @dragend="clearCategoryDrag"
+          ref="categoryNavRef"
+          class="inline-flex items-center gap-1 shrink-0"
         >
-          <button
-            type="button"
-            @click="libraryStore.selectCategory(cat.id)"
-            @dblclick="!cat.isSystem && libraryStore.openEditCategoryModal(cat)"
-            @contextmenu.prevent="openCategoryContextMenu($event, cat)"
-            :aria-current="isCategoryActive(cat.id) ? 'page' : undefined"
-            :title="cat.isSystem ? cat.name : `${cat.name}（右键可编辑或删除，拖拽可调整顺序）`"
-            class="relative px-3 py-2.5 text-[14px] inline-flex items-center gap-1.5 transition-quick cursor-pointer rounded-t-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]"
-            :class="[
-              isCategoryActive(cat.id)
-                ? 'text-[var(--accent-strong)] font-semibold'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium',
-              dragOverCategoryId === cat.id && draggingCategoryId !== cat.id
-                ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]'
-                : '',
-            ]"
+          <div
+            v-for="cat in libraryStore.categories"
+            :key="cat.id"
+            :data-reorder-id="cat.id"
+            class="group relative inline-flex items-center shrink-0"
+            @pointerdown="onCatPointerDown($event, cat.id)"
           >
-            <component
-              :is="resolveCategoryIcon(cat.icon)"
-              class="w-3.5 h-3.5 shrink-0"
-              :style="cat.color && !isCategoryActive(cat.id) ? { color: cat.color } : undefined"
-              aria-hidden="true"
-            />
-            <span>{{ cat.name }}</span>
-            <span
-              v-if="(libraryStore.categoryCounts.get(cat.id) || 0) > 0"
-              class="text-[11.5px] opacity-65 tabular-nums"
+            <button
+              type="button"
+              @click="libraryStore.selectCategory(cat.id)"
+              @dblclick="!cat.isSystem && libraryStore.openEditCategoryModal(cat)"
+              @contextmenu.prevent="openCategoryContextMenu($event, cat)"
+              :aria-current="isCategoryActive(cat.id) ? 'page' : undefined"
+              :title="cat.isSystem ? cat.name : `${cat.name}（右键可编辑或删除，拖动可调整顺序）`"
+              class="relative px-3 py-1.5 text-[14px] inline-flex items-center gap-1.5 transition-quick cursor-pointer rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]"
+              :class="[
+                isCategoryActive(cat.id)
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)] font-semibold'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle-hover)] hover:text-[var(--text-primary)] font-medium',
+                draggingCategoryId === cat.id ? 'opacity-40' : '',
+                dragOverCategoryId === cat.id && draggingCategoryId !== cat.id
+                  ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]'
+                  : '',
+              ]"
             >
-              {{ libraryStore.categoryCounts.get(cat.id) }}
-            </span>
-            <span
-              v-if="isCategoryActive(cat.id)"
-              class="absolute left-2.5 right-2.5 bottom-0 h-[2.5px] rounded-full bg-[var(--accent)]"
-            ></span>
-          </button>
+              <component
+                :is="resolveCategoryIcon(cat.icon)"
+                class="w-3.5 h-3.5 shrink-0"
+                :style="cat.color && !isCategoryActive(cat.id) ? { color: cat.color } : undefined"
+                aria-hidden="true"
+              />
+              <span>{{ cat.name }}</span>
+              <span
+                v-if="(libraryStore.categoryCounts.get(cat.id) || 0) > 0"
+                class="text-[11.5px] opacity-65 tabular-nums"
+              >
+                {{ libraryStore.categoryCounts.get(cat.id) }}
+              </span>
+              <span
+                v-if="isCategoryActive(cat.id)"
+                class="absolute left-3 right-3 bottom-0 h-[2px] rounded-full bg-[var(--accent)]"
+              ></span>
+            </button>
+          </div>
         </div>
 
         <button
@@ -289,47 +295,58 @@
         @select="handleCategoryMenuSelect"
       />
 
-      <!-- 3. Pinned Quick-Launch Strip (Crisp Surface Pill Chips matching Reference Image) -->
+      <!-- 3. Pinned Quick-Launch Strip (Pointer-Events Reorderable Pills) -->
       <section
         v-if="settingsStore.settings.showPinnedBar && pinnedApps.length > 0"
-        class="px-6 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-ribbon)] flex items-center gap-2.5 overflow-x-auto app-scroll shrink-0"
+        class="px-6 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-ribbon)] glass-ribbon flex items-center gap-2.5 overflow-x-auto app-scroll shrink-0"
         aria-label="已固定"
       >
         <span class="text-[13px] font-semibold text-[var(--text-secondary)] shrink-0">
           已固定
         </span>
         <span class="w-px h-4 bg-[var(--border-strong)] mx-0.5 shrink-0" aria-hidden="true"></span>
-        <button
-          v-for="app in pinnedApps"
-          :key="app.id"
-          type="button"
-          @click="launchPinned(app)"
-          :title="`快速启动 ${app.name}`"
-          class="h-8.5 px-3 rounded-full bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] hover:border-[var(--accent)] shadow-[var(--shadow-sm)] hover:shadow-[var(--shadow-md)] hover:-translate-y-[0.5px] active:scale-[0.98] inline-flex items-center gap-2 shrink-0 cursor-pointer transition-quick"
-        >
-          <div
-            class="w-5 h-5 rounded-[5px] flex items-center justify-center overflow-hidden shrink-0"
-            :class="hasPinnedIcon(app) ? '' : 'text-[10.5px] font-bold'"
-            :style="hasPinnedIcon(app) ? undefined : getToneStyle(app.name)"
+        <div ref="pinnedBarRef" class="flex items-center gap-2.5 shrink-0">
+          <button
+            v-for="app in pinnedApps"
+            :key="app.id"
+            :data-reorder-id="app.id"
+            type="button"
+            @pointerdown="onPinnedPointerDown($event, app.id)"
+            @click="launchPinned(app)"
+            :title="`快速启动 ${app.name}（拖动可调整顺序）`"
+            class="h-8.5 px-3 rounded-full bg-[var(--bg-surface)] glass-surface hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] hover:border-[var(--accent)] shadow-[var(--shadow-sm)] hover:shadow-[var(--shadow-md)] hover:-translate-y-[0.5px] active:scale-[0.98] inline-flex items-center gap-2 shrink-0 cursor-pointer transition-quick"
+            :class="[
+              draggingPinnedId === app.id ? 'opacity-40' : '',
+              dragOverPinnedId === app.id && draggingPinnedId !== app.id
+                ? 'ring-2 ring-[var(--accent)]'
+                : '',
+            ]"
           >
-            <img
-              v-if="hasPinnedIcon(app)"
-              :src="getPinnedIconSrc(app)!"
-              :alt="app.name"
-              class="w-full h-full object-contain"
-              @error="markPinnedIconBroken(app.iconPath)"
-            />
-            <span v-else>{{ app.name.slice(0, 1).toUpperCase() }}</span>
-          </div>
-          <span class="text-[13.5px] font-medium text-[var(--text-primary)] whitespace-nowrap">
-            {{ app.name }}
-          </span>
-          <span
-            v-if="app.isRunning"
-            class="w-1.5 h-1.5 rounded-full bg-[var(--status-running)] shrink-0"
-            title="运行中"
-          ></span>
-        </button>
+            <div
+              class="w-5.5 h-5.5 rounded-[6px] flex items-center justify-center overflow-hidden shrink-0"
+              :class="hasPinnedIcon(app) ? 'bg-[var(--bg-icon-well)] border border-[var(--border-subtle)] p-[1px]' : 'text-[10.5px] font-bold'"
+              :style="hasPinnedIcon(app) ? undefined : getToneStyle(app.name)"
+            >
+              <img
+                v-if="hasPinnedIcon(app)"
+                :src="getPinnedIconSrc(app)!"
+                :alt="app.name"
+                class="w-full h-full object-contain"
+                draggable="false"
+                @error="markPinnedIconBroken(app.iconPath)"
+              />
+              <span v-else>{{ app.name.slice(0, 1).toUpperCase() }}</span>
+            </div>
+            <span class="text-[13.5px] font-medium text-[var(--text-primary)] whitespace-nowrap">
+              {{ app.name }}
+            </span>
+            <span
+              v-if="app.isRunning"
+              class="w-1.5 h-1.5 rounded-full bg-[var(--status-running)] shrink-0"
+              title="运行中"
+            ></span>
+          </button>
+        </div>
       </section>
 
       <!-- 4. Scrollable Main App Grid / List -->
@@ -356,10 +373,10 @@
             </div>
 
             <span
-              v-if="libraryStore.canCustomDragSort && libraryStore.filteredSoftware.length > 1"
+              v-if="libraryStore.canDragSort && libraryStore.filteredSoftware.length > 1"
               class="hidden md:inline text-[12.5px] text-[var(--text-tertiary)]"
             >
-              拖拽卡片或按 Alt + 方向键可自定义排序
+              直接拖动卡片、分类或“已固定”胶囊即可排序
             </span>
           </div>
 
@@ -368,15 +385,11 @@
               v-if="libraryStore.viewMode === 'Grid'"
               :key="'grid-' + libraryStore.selectedNav + '-' + libraryStore.selectedCategoryId"
               :software-list="libraryStore.filteredSoftware"
-              :selected-id="selectedSoftwareId"
-              @select="selectedSoftwareId = $event"
             />
             <SoftwareList
               v-else
               :key="'list-' + libraryStore.selectedNav + '-' + libraryStore.selectedCategoryId"
               :software-list="libraryStore.filteredSoftware"
-              :selected-id="selectedSoftwareId"
-              @select="selectedSoftwareId = $event"
             />
           </Transition>
         </div>
@@ -385,29 +398,28 @@
       <!-- 5. Bottom Keyboard Hint Footer -->
       <footer
         v-if="settingsStore.settings.showFooterHints"
-        class="h-10 px-6 bg-[var(--bg-chrome)] border-t border-[var(--border-subtle)] flex items-center justify-between text-[12.5px] text-[var(--text-secondary)] shrink-0"
+        class="h-10 px-6 bg-[var(--bg-chrome)] glass-chrome border-t border-[var(--border-subtle)] flex items-center justify-between text-[12.5px] text-[var(--text-secondary)] shrink-0"
       >
         <div class="flex items-center gap-4.5 overflow-hidden">
           <span class="inline-flex items-center gap-1.5 whitespace-nowrap text-[var(--text-tertiary)]">
-            {{ settingsStore.settings.launchClickMode === "DoubleClick" ? "单击选中 · 双击启动" : "单击直接启动" }}
+            {{ settingsStore.settings.launchClickMode === "DoubleClick" ? "双击启动" : "单击直接启动" }}
           </span>
           <span class="hidden sm:inline w-px h-3.5 bg-[var(--border-subtle)]" aria-hidden="true"></span>
-          <span class="hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap">
-            <kbd class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-primary)]">↑</kbd>
-            <kbd class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-primary)]">↓</kbd>
-            <span>选择</span>
-          </span>
           <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <kbd class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-primary)]">Ctrl + K</kbd>
+            <span>快速启动</span>
+          </span>
+          <span class="hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap">
+            <kbd class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-primary)]">Ctrl + F</kbd>
+            <span>搜索</span>
+          </span>
+          <span class="hidden md:inline-flex items-center gap-1.5 whitespace-nowrap">
             <kbd class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-primary)]">Enter</kbd>
             <span>启动</span>
           </span>
-          <span class="hidden md:inline-flex items-center gap-1.5 whitespace-nowrap">
-            <kbd class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-primary)]">Ctrl + Enter</kbd>
-            <span>管理员运行</span>
-          </span>
           <span class="hidden lg:inline-flex items-center gap-1.5 whitespace-nowrap">
-            <kbd class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-primary)]">F2</kbd>
-            <span>编辑</span>
+            <kbd class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-primary)]">右键</kbd>
+            <span>更多操作</span>
           </span>
         </div>
 
@@ -487,6 +499,7 @@ import { useSettingsStore } from "@/stores/settings";
 import { useThemeStore } from "@/stores/theme";
 import { getAvatarTone, resolveIconSrc } from "@/utils/icon";
 import { resolveCategoryIcon } from "@/utils/categoryIcons";
+import { usePointerReorder } from "@/composables/usePointerReorder";
 import type { Category, Software, SoftwareScanCandidate, SortBySetting } from "@/types";
 
 const libraryStore = useLibraryStore();
@@ -497,16 +510,39 @@ const message = useMessage();
 
 const searchInputRef = ref<HTMLInputElement | null>(null);
 const isDraggingFiles = ref(false);
-const selectedSoftwareId = ref<number | null>(null);
 const brokenPinnedIcons = ref<Set<string>>(new Set());
 
-// Category context menu & drag reordering state
+// Category context menu & pointer-events drag reordering state
 const activeContextCat = ref<Category | null>(null);
 const showCatMenu = ref(false);
 const catMenuX = ref(0);
 const catMenuY = ref(0);
-const draggingCategoryId = ref<number | null>(null);
-const dragOverCategoryId = ref<number | null>(null);
+const categoryNavRef = ref<HTMLElement | null>(null);
+const pinnedBarRef = ref<HTMLElement | null>(null);
+
+const {
+  draggingId: draggingCategoryId,
+  dragOverId: dragOverCategoryId,
+  onItemPointerDown: onCatPointerDown,
+} = usePointerReorder({
+  containerRef: categoryNavRef,
+  axis: "x",
+  onReorder: (fromId, toId) => {
+    void libraryStore.reorderCategories(fromId, toId);
+  },
+});
+
+const {
+  draggingId: draggingPinnedId,
+  dragOverId: dragOverPinnedId,
+  onItemPointerDown: onPinnedPointerDown,
+} = usePointerReorder({
+  containerRef: pinnedBarRef,
+  axis: "x",
+  onReorder: (fromId, toId) => {
+    handleReorderPinned(fromId, toId);
+  },
+});
 
 let unlistenDragDrop: UnlistenFn | null = null;
 
@@ -520,7 +556,14 @@ const sortOptions = [
 const categoryMenuOptions = computed<DropdownOption[]>(() => {
   const cat = activeContextCat.value;
   if (!cat) return [];
+  const isDefault = settingsStore.settings.defaultTab === `category:${cat.id}`;
   const opts: DropdownOption[] = [
+    {
+      label: isDefault ? "已设为默认标签页" : "设为默认标签页",
+      key: "set-default",
+      disabled: isDefault,
+    },
+    { type: "divider", key: "d0" },
     {
       label: "编辑分类名称与外观",
       key: "edit",
@@ -562,13 +605,34 @@ const countLabel = computed(() => {
 
 const pinnedApps = computed(() => {
   const favs = libraryStore.softwareList.filter(s => s.isFavorite);
-  if (favs.length > 0) {
-    return [...favs].sort((a, b) => b.launchCount - a.launchCount).slice(0, 8);
-  }
-  return [...libraryStore.softwareList]
-    .sort((a, b) => b.launchCount - a.launchCount)
-    .slice(0, 6);
+  const base =
+    favs.length > 0
+      ? [...favs].sort((a, b) => b.launchCount - a.launchCount).slice(0, 8)
+      : [...libraryStore.softwareList]
+          .sort((a, b) => b.launchCount - a.launchCount)
+          .slice(0, 6);
+
+  const order = settingsStore.settings.pinnedOrder || [];
+  if (order.length === 0) return base;
+
+  const rankMap = new Map<number, number>(order.map((id, idx) => [id, idx]));
+  return [...base].sort((a, b) => {
+    const ra = rankMap.has(a.id) ? rankMap.get(a.id)! : 10000;
+    const rb = rankMap.has(b.id) ? rankMap.get(b.id)! : 10000;
+    if (ra !== rb) return ra - rb;
+    return b.launchCount - a.launchCount;
+  });
 });
+
+function handleReorderPinned(fromId: number, toId: number) {
+  const ids = pinnedApps.value.map(a => a.id);
+  const fromIdx = ids.indexOf(fromId);
+  const toIdx = ids.indexOf(toId);
+  if (fromIdx === -1 || toIdx === -1) return;
+  const [moved] = ids.splice(fromIdx, 1);
+  ids.splice(toIdx, 0, moved);
+  void settingsStore.saveSettings({ pinnedOrder: ids }).catch(() => {});
+}
 
 function openManualCommandPalette() {
   libraryStore.wasSummonedByHotkey = false;
@@ -639,38 +703,20 @@ function handleCategoryMenuSelect(key: string | number) {
   showCatMenu.value = false;
   const cat = activeContextCat.value;
   if (!cat) return;
-  if (key === "edit" && !cat.isSystem) {
+  if (key === "set-default") {
+    void settingsStore
+      .saveSettings({ defaultTab: `category:${cat.id}` })
+      .then(() => {
+        message.success(`已将 "${cat.name}" 设为默认标签页`);
+      })
+      .catch(err => {
+        message.error(String(err));
+      });
+  } else if (key === "edit" && !cat.isSystem) {
     libraryStore.openEditCategoryModal(cat);
   } else if (key === "delete" && !cat.isSystem) {
     confirmDeleteCategory(cat.id, cat.name);
   }
-}
-
-function onCategoryDragStart(e: DragEvent, catId: number) {
-  draggingCategoryId.value = catId;
-  if (e.dataTransfer) {
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", String(catId));
-  }
-}
-
-function onCategoryDragLeave(catId: number) {
-  if (dragOverCategoryId.value === catId) {
-    dragOverCategoryId.value = null;
-  }
-}
-
-function onCategoryDrop(targetCatId: number) {
-  const fromId = draggingCategoryId.value;
-  clearCategoryDrag();
-  if (fromId !== null && fromId !== targetCatId) {
-    void libraryStore.reorderCategories(fromId, targetCatId);
-  }
-}
-
-function clearCategoryDrag() {
-  draggingCategoryId.value = null;
-  dragOverCategoryId.value = null;
 }
 
 function confirmDeleteCategory(id: number, name: string) {
@@ -705,53 +751,6 @@ function handleKeydown(e: KeyboardEvent) {
     e.preventDefault();
     searchInputRef.value?.focus();
     searchInputRef.value?.select();
-    return;
-  }
-
-  const target = e.target as HTMLElement | null;
-  if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
-    return;
-  }
-
-  const items = libraryStore.filteredSoftware;
-  if (items.length === 0) return;
-
-  const idx = items.findIndex(s => s.id === selectedSoftwareId.value);
-
-  // Accessible keyboard reordering: Alt + Arrow keys in Custom sort mode
-  if (e.altKey && idx >= 0 && libraryStore.canCustomDragSort) {
-    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-      e.preventDefault();
-      if (idx + 1 < items.length) {
-        void libraryStore.reorderSoftware(items[idx].id, items[idx + 1].id);
-      }
-      return;
-    }
-    if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-      e.preventDefault();
-      if (idx - 1 >= 0) {
-        void libraryStore.reorderSoftware(items[idx].id, items[idx - 1].id);
-      }
-      return;
-    }
-  }
-
-  if (e.key === "ArrowDown" || e.key === "ArrowRight") {
-    e.preventDefault();
-    const next = idx < 0 ? 0 : (idx + 1) % items.length;
-    selectedSoftwareId.value = items[next].id;
-  } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
-    e.preventDefault();
-    const prev = idx < 0 ? items.length - 1 : (idx - 1 + items.length) % items.length;
-    selectedSoftwareId.value = items[prev].id;
-  } else if (e.key === "Enter" && idx >= 0) {
-    e.preventDefault();
-    void libraryStore.launchSoftware(items[idx].id, e.ctrlKey).then(res => {
-      if (!res.success && res.message) message.error(res.message);
-    });
-  } else if (e.key === "F2" && idx >= 0) {
-    e.preventDefault();
-    libraryStore.openEditModal(items[idx]);
   }
 }
 

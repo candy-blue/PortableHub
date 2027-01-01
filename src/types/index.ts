@@ -1,6 +1,7 @@
 // PortableHub 2.0 TypeScript Definitions
 
 export type ThemeModeSetting = "System" | "Light" | "Dark";
+export type SurfaceStyleSetting = "Studio" | "Aura" | "Glass" | "Crisp";
 export type ViewModeSetting = "Grid" | "List";
 export type CardSizeSetting = "Small" | "Medium" | "Large";
 export type SortBySetting = "Custom" | "Name" | "LaunchCount" | "LastLaunchedAt";
@@ -93,11 +94,14 @@ export interface UserSettings {
   closeToTray: boolean;
   hotkeyEnabled: boolean;
   globalHotkey: string;
+  hotkeyOpenSearch: boolean;
   hideAfterHotkeyLaunch: boolean;
   hideAfterLaunch: boolean;
   theme: ThemeModeSetting;
+  surfaceStyle: SurfaceStyleSetting;
   useMica: boolean;
   viewMode: ViewModeSetting;
+  defaultTab: string;
   cardSize: CardSizeSetting;
   sortBy: SortBySetting;
   launchClickMode: LaunchClickMode;
@@ -106,6 +110,7 @@ export interface UserSettings {
   showCategory: boolean;
   showPinnedBar: boolean;
   showFooterHints: boolean;
+  pinnedOrder: number[];
   autoCheckUpdates: boolean;
   skippedVersion?: string | null;
   lastUpdateCheckAt?: string | null;
@@ -124,6 +129,7 @@ export interface AppDataInfo {
   appVersion: string;
   repoUrl: string;
   releasesUrl: string;
+  isWin11?: boolean;
 }
 
 export interface UpdateCheckResult {

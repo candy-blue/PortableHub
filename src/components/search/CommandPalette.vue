@@ -14,8 +14,14 @@
 
     <!-- Spotlight Modal (Reference Image 1) -->
     <div
-      class="animate-palette-modal relative w-full max-w-[660px] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[var(--shadow-lg)] overflow-hidden z-10 flex flex-col"
+      class="animate-palette-modal relative w-full max-w-[660px] rounded-[var(--surface-radius-panel)] border border-[var(--border-strong)] bg-[var(--bg-surface)] glass-chrome shadow-[var(--shadow-lg)] overflow-hidden z-10 flex flex-col"
     >
+      <!-- Subtle Top Accent Strip -->
+      <div
+        class="h-[2.5px] w-full shrink-0"
+        style="background: linear-gradient(90deg, var(--accent) 0%, var(--accent-hover) 55%, var(--accent-soft) 100%);"
+      ></div>
+
       <!-- Top Title Strip -->
       <div class="px-4 py-2.5 bg-[var(--bg-chrome)] border-b border-[var(--border-subtle)] flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -124,11 +130,16 @@
           :key="item.id"
           @click="selectAndLaunch(item)"
           @mouseenter="selectedIndex = index"
-          class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-quick"
+          class="relative flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-quick overflow-hidden"
           :class="selectedIndex === index
             ? 'bg-[var(--accent-soft)]'
             : 'hover:bg-[var(--bg-subtle)]'"
         >
+          <span
+            v-if="selectedIndex === index"
+            class="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[var(--accent)]"
+            aria-hidden="true"
+          ></span>
           <div class="flex items-center gap-3.5 min-w-0 flex-1">
             <div
               class="w-9.5 h-9.5 rounded-xl flex items-center justify-center shrink-0 overflow-hidden"

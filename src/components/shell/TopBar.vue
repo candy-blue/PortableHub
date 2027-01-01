@@ -1,6 +1,6 @@
 <template>
   <div
-    class="h-8 w-full flex items-center justify-end bg-[var(--bg-chrome)] select-none shrink-0 z-30"
+    class="h-8 w-full flex items-center justify-end bg-[var(--bg-chrome)] glass-chrome select-none shrink-0 z-30"
     data-tauri-drag-region
     @dblclick="toggleMaximize"
   >

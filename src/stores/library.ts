@@ -247,6 +247,10 @@ export const useLibraryStore = defineStore("library", () => {
   const favoritesCount = computed(() => softwareList.value.filter(s => s.isFavorite).length);
   const recentCount = computed(() => softwareList.value.filter(s => !!s.lastLaunchedAt).length);
 
+  const canDragSort = computed(
+    () => selectedNav.value !== "recent" && !searchQuery.value.trim()
+  );
+
   const canCustomDragSort = computed(
     () =>
       sortBy.value === "Custom" &&
@@ -319,7 +323,7 @@ export const useLibraryStore = defineStore("library", () => {
   async function launchSoftware(
     id: number,
     forceAdmin = false,
-    fromQuickPalette = false
+    _fromQuickPalette = false
   ): Promise<LaunchResult> {
     const item = softwareList.value.find(s => s.id === id);
     if (!item) {
@@ -349,9 +353,7 @@ export const useLibraryStore = defineStore("library", () => {
       }
 
       const shouldHideFromHotkey =
-        fromQuickPalette &&
-        wasSummonedByHotkey.value &&
-        settingsStore.settings.hideAfterHotkeyLaunch;
+        wasSummonedByHotkey.value && settingsStore.settings.hideAfterHotkeyLaunch;
       const shouldHideAlways = settingsStore.settings.hideAfterLaunch;
 
       if (shouldHideFromHotkey || shouldHideAlways) {
@@ -375,15 +377,32 @@ export const useLibraryStore = defineStore("library", () => {
     }
   }
 
-  async function reorderSoftware(draggedId: number, targetId: number) {
-    if (draggedId === targetId) return;
-    // Build full list ordered by current sortOrder, then move draggedId to targetId's slot
-    const ordered = [...softwareList.value].sort(
-      (a, b) => a.sortOrder - b.sortOrder || a.id - b.id
-    );
+  async function reorderSoftware(draggedId: number, targetId: number): Promise<boolean> {
+    if (draggedId === targetId) return false;
+
+    const settingsStore = useSettingsStore();
+    const switchedToCustom = sortBy.value !== "Custom";
+
+    // Build full ordering: if currently sorted by Name/LaunchCount/etc., freeze current visual order first
+    let ordered: Software[];
+    if (switchedToCustom) {
+      const visible = filteredSoftware.value;
+      const visibleIds = new Set(visible.map(s => s.id));
+      const rest = softwareList.value
+        .filter(s => !visibleIds.has(s.id))
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+      ordered = [...visible, ...rest];
+      sortBy.value = "Custom";
+      void settingsStore.saveSettings({ sortBy: "Custom" }).catch(() => {});
+    } else {
+      ordered = [...softwareList.value].sort(
+        (a, b) => a.sortOrder - b.sortOrder || a.id - b.id
+      );
+    }
+
     const fromIdx = ordered.findIndex(s => s.id === draggedId);
     const toIdx = ordered.findIndex(s => s.id === targetId);
-    if (fromIdx === -1 || toIdx === -1) return;
+    if (fromIdx === -1 || toIdx === -1) return false;
 
     const [moved] = ordered.splice(fromIdx, 1);
     ordered.splice(toIdx, 0, moved);
@@ -402,6 +421,7 @@ export const useLibraryStore = defineStore("library", () => {
         console.error("Failed to persist software sort order:", err);
       }
     }
+    return switchedToCustom;
   }
 
   async function reorderCategories(draggedId: number, targetId: number) {
@@ -591,6 +611,13 @@ export const useLibraryStore = defineStore("library", () => {
       categories.value.find(c => c.id !== id && c.isSystem) ||
       categories.value.find(c => c.id !== id);
 
+    const settingsStore = useSettingsStore();
+    const resetDefaultTabIfNeeded = () => {
+      if (settingsStore.settings.defaultTab === `category:${id}`) {
+        void settingsStore.saveSettings({ defaultTab: "all" }).catch(() => {});
+      }
+    };
+
     if (!isNative.value) {
       categories.value = categories.value.filter(c => c.id !== id);
       if (fallbackCat) {
@@ -603,6 +630,7 @@ export const useLibraryStore = defineStore("library", () => {
       if (selectedNav.value === "category" && selectedCategoryId.value === id) {
         selectNav("all");
       }
+      resetDefaultTabIfNeeded();
       return true;
     }
 
@@ -612,6 +640,7 @@ export const useLibraryStore = defineStore("library", () => {
       if (selectedNav.value === "category" && selectedCategoryId.value === id) {
         selectNav("all");
       }
+      resetDefaultTabIfNeeded();
       return true;
     } catch (e) {
       console.error("Failed to delete category:", e);
@@ -677,6 +706,26 @@ export const useLibraryStore = defineStore("library", () => {
     selectedCategoryId.value = categoryId;
   }
 
+  function applyTabKey(tabKey?: string | null) {
+    const key = (tabKey || "all").trim();
+    if (key === "favorites") {
+      selectNav("favorites");
+      return;
+    }
+    if (key === "recent") {
+      selectNav("recent");
+      return;
+    }
+    if (key.startsWith("category:")) {
+      const parsedId = Number(key.slice("category:".length));
+      if (Number.isInteger(parsedId) && categories.value.some(c => c.id === parsedId)) {
+        selectCategory(parsedId);
+        return;
+      }
+    }
+    selectNav("all");
+  }
+
   return {
     categories,
     softwareList,
@@ -699,6 +748,7 @@ export const useLibraryStore = defineStore("library", () => {
     categoryCounts,
     favoritesCount,
     recentCount,
+    canDragSort,
     canCustomDragSort,
     filteredSoftware,
     loadFromBackend,
@@ -727,5 +777,6 @@ export const useLibraryStore = defineStore("library", () => {
     openSettings,
     selectNav,
     selectCategory,
+    applyTabKey,
   };
 });

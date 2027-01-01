@@ -18,6 +18,60 @@ pub struct HotkeyStatus {
     pub last_error: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind", content = "value", rename_all = "camelCase")]
+pub enum CaptureEvent {
+    Preview(String),
+    Complete(String),
+    Cancelled,
+    Error(String),
+}
+
+/// Maps a Win32 Virtual-Key code to the canonical key name accepted by `parse_hotkey`.
+pub fn vk_to_key_name(vk: u32) -> Option<String> {
+    let name = match vk {
+        0x20 => "Space",
+        0x09 => "Tab",
+        0x0D => "Enter",
+        0x08 => "Backspace",
+        0x2D => "Insert",
+        0x2E => "Delete",
+        0x24 => "Home",
+        0x23 => "End",
+        0x21 => "PageUp",
+        0x22 => "PageDown",
+        0x26 => "Up",
+        0x28 => "Down",
+        0x25 => "Left",
+        0x27 => "Right",
+        0xC0 => "`",
+        0xBD => "-",
+        0xBB => "=",
+        0xDB => "[",
+        0xDD => "]",
+        0xDC => "\\",
+        0xBA => ";",
+        0xDE => "'",
+        0xBC => ",",
+        0xBE => ".",
+        0xBF => "/",
+        k if (b'A' as u32..=b'Z' as u32).contains(&k) => {
+            return Some((k as u8 as char).to_string());
+        }
+        k if (b'0' as u32..=b'9' as u32).contains(&k) => {
+            return Some((k as u8 as char).to_string());
+        }
+        k if (0x60..=0x69).contains(&k) => {
+            return Some(format!("Numpad{}", k - 0x60));
+        }
+        k if (0x70..=0x7B).contains(&k) => {
+            return Some(format!("F{}", k - 0x70 + 1));
+        }
+        _ => return None,
+    };
+    Some(name.to_string())
+}
+
 /// Parses a human-readable hotkey specification (e.g. `"Ctrl+Alt+Space"`) into `(modifiers, vk)`.
 pub fn parse_hotkey(spec: &str) -> Result<(u32, u32), String> {
     let trimmed = spec.trim();
@@ -610,6 +664,36 @@ mod tests {
         assert!(parse_hotkey("Ctrl+UnknownKey").is_err());
         assert!(parse_hotkey("Ctrl+A+B").is_err());
         assert!(parse_hotkey("Ctrl+C").is_err());
+    }
+
+    #[test]
+    fn vk_to_key_name_roundtrips_with_parse_hotkey() {
+        let cases = [
+            (0x20, "Space", "Alt+Space"),
+            (0x20, "Space", "Ctrl+Alt+Space"),
+            (0x73, "F4", "Alt+F4"),
+            (b'P' as u32, "P", "Win+Shift+P"),
+            (0x26, "Up", "Ctrl+Shift+Up"),
+            (0x61, "Numpad1", "Alt+Numpad1"),
+            (0xC0, "`", "Alt+`"),
+            (0xBC, ",", "Alt+,"),
+            (0xBE, ".", "Ctrl+Alt+."),
+            (0xBF, "/", "Ctrl+Alt+/"),
+            (0xBD, "-", "Alt+-"),
+            (0xBB, "=", "Alt+="),
+            (0xDB, "[", "Alt+["),
+            (0xDD, "]", "Alt+]"),
+            (0xDC, "\\", "Alt+\\"),
+            (0xBA, ";", "Alt+;"),
+            (0xDE, "'", "Alt+'"),
+        ];
+        for (vk, expected_name, combo) in cases {
+            assert_eq!(vk_to_key_name(vk).as_deref(), Some(expected_name));
+            let (_, parsed_vk) = parse_hotkey(combo).unwrap();
+            assert_eq!(parsed_vk, vk);
+        }
+        assert!(vk_to_key_name(0x10).is_none()); // Shift modifier
+        assert!(vk_to_key_name(0x12).is_none()); // Alt modifier
     }
 
     #[cfg(windows)]

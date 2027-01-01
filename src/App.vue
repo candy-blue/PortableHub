@@ -37,6 +37,9 @@ import { useThemeStore } from "@/stores/theme";
 import { useLibraryStore } from "@/stores/library";
 import { useSettingsStore } from "@/stores/settings";
 
+const APP_FONT_FAMILY =
+  '"Google Sans Variable", "Google Sans", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei UI", system-ui, sans-serif';
+
 const themeStore = useThemeStore();
 const libraryStore = useLibraryStore();
 const settingsStore = useSettingsStore();
@@ -52,7 +55,10 @@ function handleWindowFocus() {
 
 const themeOverrides = computed<GlobalThemeOverrides>(() => {
   const isDark = themeStore.isDark;
-  const accent = settingsStore.settings.accentColor || "#6864f5";
+  const accent = settingsStore.settings.accentColor || "#4f46e5";
+  const surface = settingsStore.settings.surfaceStyle || "Studio";
+  const isCrisp = surface === "Crisp";
+  const isGlass = surface === "Glass";
   return {
     common: {
       primaryColor: accent,
@@ -63,36 +69,53 @@ const themeOverrides = computed<GlobalThemeOverrides>(() => {
       successColor: isDark ? "#22c55e" : "#107c41",
       warningColor: "#f59e0b",
       errorColor: isDark ? "#f87171" : "#dc2626",
-      bodyColor: isDark ? "#1c1e29" : "#f6f7fb",
-      cardColor: isDark ? "#252836" : "#ffffff",
-      modalColor: isDark ? "#252836" : "#ffffff",
-      popoverColor: isDark ? "#2b2f40" : "#ffffff",
-      inputColor: isDark ? "#171923" : "#ffffff",
-      borderColor: isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(15, 23, 42, 0.1)",
+      bodyColor: isGlass
+        ? (isDark ? "#0b0e17" : "#eaeef8")
+        : (isDark ? "#141720" : "#f8f9fc"),
+      cardColor: isGlass
+        ? (isDark ? "rgba(28, 33, 48, 0.76)" : "rgba(255, 255, 255, 0.78)")
+        : (isDark ? "#1d202c" : "#ffffff"),
+      modalColor: isGlass
+        ? (isDark ? "rgba(28, 33, 48, 0.76)" : "rgba(255, 255, 255, 0.78)")
+        : (isDark ? "#1d202c" : "#ffffff"),
+      popoverColor: isGlass
+        ? (isDark ? "rgba(28, 33, 48, 0.76)" : "rgba(255, 255, 255, 0.78)")
+        : (isDark ? "#242838" : "#ffffff"),
+      inputColor: isGlass
+        ? (isDark ? "rgba(16, 20, 32, 0.68)" : "rgba(255, 255, 255, 0.72)")
+        : (isDark ? "#101218" : "#ffffff"),
+      borderColor: isDark
+        ? (isCrisp ? "rgba(255, 255, 255, 0.16)" : isGlass ? "rgba(255, 255, 255, 0.18)" : "rgba(255, 255, 255, 0.1)")
+        : (isCrisp ? "rgba(15, 23, 42, 0.16)" : isGlass ? "rgba(15, 23, 42, 0.14)" : "rgba(15, 23, 42, 0.1)"),
       dividerColor: isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(15, 23, 42, 0.08)",
-      textColorBase: isDark ? "#f3f4f6" : "#18181b",
-      textColor1: isDark ? "#f3f4f6" : "#18181b",
-      textColor2: isDark ? "#a1a8bc" : "#5c6070",
-      textColor3: isDark ? "#767d93" : "#84889a",
+      textColorBase: isDark ? "#f3f5fa" : "#14161f",
+      textColor1: isDark ? "#f3f5fa" : "#14161f",
+      textColor2: isDark ? "#a3adc2" : "#565d70",
+      textColor3: isDark ? "#737c94" : "#80879b",
       fontSize: "14px",
       fontSizeMedium: "14px",
-      fontSizeSmall: "13.5px",
-      borderRadius: "10px",
-      borderRadiusSmall: "8px",
-      fontFamily:
-        '"Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif',
+      fontSizeSmall: "13px",
+      borderRadius: isCrisp ? "8px" : isGlass ? "12px" : "10px",
+      borderRadiusSmall: isCrisp ? "6px" : "8px",
+      fontFamily: APP_FONT_FAMILY,
     },
     Card: {
-      borderRadius: "14px",
+      borderRadius: isCrisp ? "10px" : isGlass ? "16px" : "14px",
       paddingMedium: "22px",
       titleFontSizeMedium: "17px",
-      color: isDark ? "#252836" : "#ffffff",
-      colorModal: isDark ? "#252836" : "#ffffff",
-      colorPopover: isDark ? "#2b2f40" : "#ffffff",
+      color: isGlass
+        ? (isDark ? "rgba(28, 33, 48, 0.76)" : "rgba(255, 255, 255, 0.78)")
+        : (isDark ? "#1d202c" : "#ffffff"),
+      colorModal: isGlass
+        ? (isDark ? "rgba(28, 33, 48, 0.76)" : "rgba(255, 255, 255, 0.78)")
+        : (isDark ? "#1d202c" : "#ffffff"),
+      colorPopover: isGlass
+        ? (isDark ? "rgba(28, 33, 48, 0.76)" : "rgba(255, 255, 255, 0.78)")
+        : (isDark ? "#242838" : "#ffffff"),
     },
     Button: {
-      borderRadiusMedium: "9px",
-      borderRadiusSmall: "8px",
+      borderRadiusMedium: isCrisp ? "7px" : "9px",
+      borderRadiusSmall: isCrisp ? "6px" : "8px",
       borderRadiusTiny: "6px",
       fontWeight: "500",
       textColorPrimary: "#ffffff",
@@ -106,33 +129,41 @@ const themeOverrides = computed<GlobalThemeOverrides>(() => {
       colorFocusPrimary: accent,
     },
     Input: {
-      borderRadius: "9px",
+      borderRadius: isCrisp ? "7px" : "9px",
     },
     Select: {
       peers: {
         InternalSelection: {
-          borderRadius: "10px",
-          color: isDark ? "#252836" : "#ffffff",
-          colorActive: isDark ? "#2b2f40" : "#ffffff",
-          textColor: isDark ? "#f3f4f6" : "#18181b",
-          placeholderColor: isDark ? "#767d93" : "#84889a",
-          arrowColor: isDark ? "#a1a8bc" : "#5c6070",
+          borderRadius: isCrisp ? "8px" : isGlass ? "12px" : "10px",
+          color: isGlass
+            ? (isDark ? "rgba(28, 33, 48, 0.72)" : "rgba(255, 255, 255, 0.72)")
+            : (isDark ? "#1d202c" : "#ffffff"),
+          colorActive: isGlass
+            ? (isDark ? "rgba(38, 45, 66, 0.84)" : "rgba(255, 255, 255, 0.88)")
+            : (isDark ? "#242838" : "#ffffff"),
+          textColor: isDark ? "#f3f5fa" : "#14161f",
+          placeholderColor: isDark ? "#737c94" : "#80879b",
+          arrowColor: isDark ? "#a3adc2" : "#565d70",
           border: isDark
-            ? "1px solid rgba(255, 255, 255, 0.12)"
-            : "1px solid rgba(15, 23, 42, 0.11)",
+            ? (isCrisp ? "1px solid rgba(255, 255, 255, 0.18)" : isGlass ? "1px solid rgba(255, 255, 255, 0.2)" : "1px solid rgba(255, 255, 255, 0.11)")
+            : (isCrisp ? "1px solid rgba(15, 23, 42, 0.18)" : isGlass ? "1px solid rgba(15, 23, 42, 0.14)" : "1px solid rgba(15, 23, 42, 0.11)"),
           borderHover: `1px solid ${accent}`,
           borderActive: `1px solid ${accent}`,
           borderFocus: `1px solid ${accent}`,
         },
         InternalSelectMenu: {
-          borderRadius: "12px",
-          color: isDark ? "#2b2f40" : "#ffffff",
+          borderRadius: isCrisp ? "9px" : isGlass ? "14px" : "12px",
+          color: isGlass
+            ? (isDark ? "rgba(28, 33, 48, 0.78)" : "rgba(255, 255, 255, 0.82)")
+            : (isDark ? "#242838" : "#ffffff"),
         },
       },
     },
     Modal: {
-      borderRadius: "16px",
-      color: isDark ? "#252836" : "#ffffff",
+      borderRadius: isCrisp ? "12px" : isGlass ? "18px" : "16px",
+      color: isGlass
+        ? (isDark ? "rgba(28, 33, 48, 0.76)" : "rgba(255, 255, 255, 0.78)")
+        : (isDark ? "#1d202c" : "#ffffff"),
     },
     Switch: {
       railColorActive: accent,
@@ -148,6 +179,7 @@ onMounted(async () => {
   themeStore.initTheme();
   await settingsStore.loadSettings();
   await libraryStore.loadFromBackend();
+  libraryStore.applyTabKey(settingsStore.settings.defaultTab);
 
   window.addEventListener("focus", handleWindowFocus);
   document.addEventListener("visibilitychange", handleWindowFocus);
@@ -166,10 +198,16 @@ onMounted(async () => {
     }, 4500);
 
     try {
-      unlistenHotkey = await listen<{ wasHidden?: boolean }>("hotkey-quick-launch", event => {
-        libraryStore.wasSummonedByHotkey = !!event.payload?.wasHidden || true;
+      unlistenHotkey = await listen<{
+        wasHidden?: boolean;
+        openSearch?: boolean;
+        fromHotkey?: boolean;
+      }>("hotkey-quick-launch", event => {
+        if (event.payload?.fromHotkey) {
+          libraryStore.wasSummonedByHotkey = true;
+        }
         libraryStore.isSettingsModalOpen = false;
-        libraryStore.isCommandPaletteOpen = true;
+        libraryStore.isCommandPaletteOpen = !!event.payload?.openSearch;
       });
     } catch (err) {
       console.warn("Failed to listen for hotkey-quick-launch:", err);

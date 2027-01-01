@@ -2,32 +2,26 @@
   <article
     tabindex="0"
     role="button"
+    :data-reorder-id="software.id"
     :aria-label="`${software.name}（${isDoubleClickMode ? '双击启动' : '单击启动'}）`"
-    :draggable="draggable"
-    class="group relative flex items-center gap-3 px-3.5 rounded-xl border transition-smooth cursor-pointer select-none active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+    class="group relative flex items-center gap-2.5 px-3 rounded-[var(--surface-radius-card)] glass-surface border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] hover:shadow-[var(--shadow-md)] hover:-translate-y-[1.5px] transition-smooth cursor-pointer select-none overflow-hidden active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
     :class="[
       cardPaddingClass,
-      selected
-        ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-[var(--shadow-sm)]'
-        : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] hover:shadow-[var(--shadow-md)] hover:-translate-y-[1px]',
+      isDragging ? 'opacity-40 scale-[0.97]' : '',
       dragOver ? 'ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-canvas)]' : '',
-      { 'opacity-75': software.isMissing },
+      { 'opacity-75': software.isMissing && !isDragging },
     ]"
     @click="handlePrimaryClick"
     @dblclick="handleDoubleClick"
     @keydown.enter.prevent="handleLaunch(!!$event.ctrlKey)"
     @keydown.f2.prevent="libraryStore.openEditModal(software)"
     @contextmenu.prevent="handleContextMenu"
-    @dragstart="emit('drag-start', $event, software.id)"
-    @dragover.prevent="emit('drag-over', software.id)"
-    @dragleave="emit('drag-leave', software.id)"
-    @drop.prevent="emit('drop-item', software.id)"
-    @dragend="emit('drag-end')"
+    @pointerdown="emit('item-pointerdown', $event, software.id)"
   >
     <!-- Left: Dynamic Sized App Icon -->
     <div
-      class="rounded-xl flex items-center justify-center shrink-0 overflow-hidden"
-      :class="hasRealIcon ? 'bg-[var(--bg-icon-well)] p-1.5 border border-[var(--border-subtle)]/60' : 'border font-bold'"
+      class="rounded-[var(--surface-radius-well)] flex items-center justify-center shrink-0 overflow-hidden"
+      :class="hasRealIcon ? 'p-1.5 border border-[var(--border-subtle)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]' : 'border font-bold'"
       :style="iconBoxStyle"
     >
       <img
@@ -52,14 +46,14 @@
         </h3>
         <span
           v-if="software.isRunning"
-          class="w-2 h-2 rounded-full bg-[var(--status-running)] shrink-0"
+          class="w-2 h-2 rounded-full bg-[var(--status-running)] ring-2 ring-[var(--status-running-bg)] shrink-0"
           title="正在运行"
         ></span>
       </div>
 
       <div
         v-if="settingsStore.settings.showCategory || software.isMissing"
-        class="flex items-center gap-1.5 mt-0.5 min-w-0"
+        class="flex items-center gap-1.5 mt-0.5 min-w-0 pr-6"
       >
         <span
           v-if="software.isMissing"
@@ -81,11 +75,12 @@
 
     <!-- Floating Hover Quick-Actions Pill (does not steal title width) -->
     <div
-      class="absolute top-1.5 right-1.5 flex items-center gap-0.5 px-0.5 py-0.5 rounded-lg bg-[var(--bg-surface)]/95 border border-[var(--border-subtle)] shadow-[var(--shadow-sm)] transition-opacity z-10"
-      :class="selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto'"
+      data-no-drag
+      class="absolute top-1.5 right-1.5 flex items-center gap-0.5 px-0.5 py-0.5 rounded-lg bg-[var(--bg-surface)]/85 backdrop-blur-md border border-[var(--border-subtle)] shadow-[var(--shadow-sm)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto transition-opacity z-10"
     >
       <button
         v-if="isDoubleClickMode"
+        data-no-drag
         type="button"
         class="w-6 h-5.5 rounded-md flex items-center justify-center text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-quick cursor-pointer"
         title="立即启动"
@@ -97,6 +92,7 @@
 
       <NDropdown trigger="click" :options="dropdownOptions" @select="handleMenuSelect">
         <button
+          data-no-drag
           type="button"
           class="w-6 h-5.5 rounded-md flex items-center justify-center text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle-hover)] transition-quick cursor-pointer"
           title="更多操作"
@@ -108,12 +104,13 @@
       </NDropdown>
     </div>
 
-    <!-- Compact Right Star Column (only 24px, never steals title space) -->
+    <!-- Bottom-Right Star (leaves full horizontal width for card title) -->
     <button
+      data-no-drag
       type="button"
       @click.stop="libraryStore.toggleFavorite(software.id)"
-      class="self-end mb-0.5 w-6 h-6 rounded-md flex items-center justify-center hover:bg-[var(--bg-subtle-hover)] transition-quick cursor-pointer shrink-0 -mr-1"
-      :class="software.isFavorite || selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'"
+      class="absolute bottom-2 right-2 w-6 h-6 rounded-md flex items-center justify-center hover:bg-[var(--bg-subtle-hover)] transition-quick cursor-pointer"
+      :class="software.isFavorite ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'"
       :title="software.isFavorite ? '取消收藏' : '添加收藏'"
       :aria-label="software.isFavorite ? `取消收藏 ${software.name}` : `收藏 ${software.name}`"
     >
@@ -163,18 +160,12 @@ import { getAvatarTone, resolveIconSrc } from "@/utils/icon";
 
 const props = defineProps<{
   software: Software;
-  selected?: boolean;
-  draggable?: boolean;
+  isDragging?: boolean;
   dragOver?: boolean;
 }>();
 
 const emit = defineEmits<{
-  (e: "select", id: number): void;
-  (e: "drag-start", event: DragEvent, id: number): void;
-  (e: "drag-over", id: number): void;
-  (e: "drag-leave", id: number): void;
-  (e: "drop-item", id: number): void;
-  (e: "drag-end"): void;
+  (e: "item-pointerdown", event: PointerEvent, id: number): void;
 }>();
 
 const libraryStore = useLibraryStore();
@@ -196,7 +187,11 @@ const iconBoxStyle = computed(() => {
   const size = settingsStore.settings.iconSize || 40;
   const px = `${size}px`;
   if (hasRealIcon.value) {
-    return { width: px, height: px };
+    return {
+      width: px,
+      height: px,
+      backgroundImage: "var(--icon-well-bg)",
+    };
   }
   return {
     width: px,
@@ -287,14 +282,12 @@ const dropdownOptions = computed<DropdownOption[]>(() => {
 });
 
 function handlePrimaryClick(e: MouseEvent) {
-  emit("select", props.software.id);
   if (!isDoubleClickMode.value) {
     void handleLaunch(!!e.ctrlKey);
   }
 }
 
 function handleDoubleClick(e: MouseEvent) {
-  emit("select", props.software.id);
   if (isDoubleClickMode.value) {
     void handleLaunch(!!e.ctrlKey);
   }
@@ -309,7 +302,6 @@ async function handleLaunch(forceAdmin: boolean) {
 }
 
 function handleContextMenu(e: MouseEvent) {
-  emit("select", props.software.id);
   showContextMenu.value = false;
   nextTick(() => {
     contextX.value = e.clientX;

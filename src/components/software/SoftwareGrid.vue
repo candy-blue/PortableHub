@@ -42,23 +42,17 @@
       </div>
     </div>
 
-    <!-- Responsive Card Grid (with offscreen content-visibility on below-the-fold items) -->
-    <div v-else class="grid p-0.5" :class="gridClass">
+    <!-- Responsive Card Grid with Pointer-Events Reordering -->
+    <div v-else ref="gridRef" class="grid p-0.5" :class="gridClass">
       <SoftwareCard
         v-for="(item, index) in softwareList"
         :key="item.id"
         :software="item"
-        :selected="selectedId === item.id"
-        :draggable="libraryStore.canCustomDragSort"
+        :is-dragging="draggingId === item.id"
         :drag-over="dragOverId === item.id && draggingId !== item.id"
         :class="index < 24 ? 'stagger-item' : 'deferred-card-item'"
         :style="index < 24 ? { '--stagger-index': index } : undefined"
-        @select="emit('select', $event)"
-        @drag-start="handleDragStart"
-        @drag-over="handleDragOver"
-        @drag-leave="handleDragLeave"
-        @drop-item="handleDropItem"
-        @drag-end="clearDrag"
+        @item-pointerdown="onItemPointerDown"
       />
     </div>
   </div>
@@ -66,25 +60,33 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { NButton } from "naive-ui";
+import { NButton, useMessage } from "naive-ui";
 import { Plus, FolderSearch, Inbox } from "@lucide/vue";
 import type { Software } from "@/types";
 import SoftwareCard from "./SoftwareCard.vue";
 import { useLibraryStore } from "@/stores/library";
+import { usePointerReorder } from "@/composables/usePointerReorder";
 
 defineProps<{
   softwareList: Software[];
-  selectedId?: number | null;
-}>();
-
-const emit = defineEmits<{
-  (e: "select", id: number): void;
 }>();
 
 const libraryStore = useLibraryStore();
+const message = useMessage();
+const gridRef = ref<HTMLElement | null>(null);
 
-const draggingId = ref<number | null>(null);
-const dragOverId = ref<number | null>(null);
+const { draggingId, dragOverId, onItemPointerDown } = usePointerReorder({
+  containerRef: gridRef,
+  axis: "both",
+  disabled: () => !libraryStore.canDragSort,
+  onReorder: (fromId, toId) => {
+    void libraryStore.reorderSoftware(fromId, toId).then(switched => {
+      if (switched) {
+        message.info("已切换为自定义排序");
+      }
+    });
+  },
+});
 
 const gridClass = computed(() => {
   if (libraryStore.cardSize === "Small") {
@@ -95,39 +97,4 @@ const gridClass = computed(() => {
   }
   return "gap-3.5 grid-cols-[repeat(auto-fill,minmax(224px,1fr))]";
 });
-
-function handleDragStart(e: DragEvent, id: number) {
-  if (!libraryStore.canCustomDragSort) return;
-  draggingId.value = id;
-  emit("select", id);
-  if (e.dataTransfer) {
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", String(id));
-  }
-}
-
-function handleDragOver(id: number) {
-  if (draggingId.value !== null) {
-    dragOverId.value = id;
-  }
-}
-
-function handleDragLeave(id: number) {
-  if (dragOverId.value === id) {
-    dragOverId.value = null;
-  }
-}
-
-function handleDropItem(targetId: number) {
-  const fromId = draggingId.value;
-  clearDrag();
-  if (fromId !== null && fromId !== targetId) {
-    void libraryStore.reorderSoftware(fromId, targetId);
-  }
-}
-
-function clearDrag() {
-  draggingId.value = null;
-  dragOverId.value = null;
-}
 </script>
