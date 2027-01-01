@@ -96,18 +96,19 @@ jobs:
             $notesBody = "### 更新内容`n" + ($commits -join "`n")
           }
 
-          $footer = @"
-
----
-
-### 📦 下载版本说明
-
-- **Windows 安装版**（推荐）：``PortableHub-$tag-Setup-x64.exe`` — 简体中文安装向导，自动创建开始菜单/桌面快捷方式，升级直接覆盖安装即可。
-- **便携压缩版**：``PortableHub-v2-Portable-Light.zip`` — 解压即用，依赖系统内置 WebView2 运行时（Windows 10/11 默认自带）。
-- **单文件可执行**：``PortableHub.exe`` — 适合直接替换旧版便携程序。
-
-> 数据目录默认位于 C 盘 ``%APPDATA%\PortableHub``，升级/重装均会保留全部数据与设置；如需将数据存放在程序同级 ``data/`` 目录，在 ``PortableHub.exe`` 同级创建空文件 ``portable.flag`` 即可。
-"@
+          $footerLines = @(
+            "",
+            "---",
+            "",
+            "### 📦 下载版本说明",
+            "",
+            "- **Windows 安装版**（推荐）：``PortableHub-$tag-Setup-x64.exe`` — 简体中文安装向导，自动创建开始菜单/桌面快捷方式，升级直接覆盖安装即可。",
+            "- **便携压缩版**：``PortableHub-v2-Portable-Light.zip`` — 解压即用，依赖系统内置 WebView2 运行时（Windows 10/11 默认自带）。",
+            "- **单文件可执行**：``PortableHub.exe`` — 适合直接替换旧版便携程序。",
+            "",
+            "> 数据目录默认位于 C 盘 ``%APPDATA%\PortableHub``，升级/重装均会保留全部数据与设置；如需将数据存放在程序同级 ``data/`` 目录，在 ``PortableHub.exe`` 同级创建空文件 ``portable.flag`` 即可。"
+          )
+          $footer = $footerLines -join "`n"
 
           $fullNotes = "$notesBody`n$footer"
           $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
