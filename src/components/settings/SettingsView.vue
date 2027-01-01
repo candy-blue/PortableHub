@@ -1373,7 +1373,7 @@ const currentThemeLabel = computed(() => {
   return found ? found.label : "浅色";
 });
 
-const appVersion = computed(() => dataInfo.value?.appVersion || "2.2.0");
+const appVersion = computed(() => dataInfo.value?.appVersion || "2.2.1");
 
 function formatHotkeyDisplay(spec: string): string {
   return (spec || DEFAULT_HOTKEY).replace(/\+/g, " + ");

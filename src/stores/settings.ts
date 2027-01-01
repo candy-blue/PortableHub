@@ -254,10 +254,10 @@ export const useSettingsStore = defineStore("settings", () => {
 
     if (!isTauri()) {
       const mock: UpdateCheckResult = {
-        currentVersion: "v2.2.0",
-        latestVersion: "v2.2.0",
+        currentVersion: "v2.2.1",
+        latestVersion: "v2.2.1",
         hasUpdate: false,
-        releaseTitle: "v2.2.0",
+        releaseTitle: "v2.2.1",
         releaseNotes: "当前处于浏览器预览模式，桌面端将通过 GitHub 三级免限流通道检查最新版本。",
         releaseUrl: "https://github.com/candy-blue/PortableHub/releases",
         channel: "preview",
@@ -276,8 +276,8 @@ export const useSettingsStore = defineStore("settings", () => {
       return res;
     } catch (err) {
       const fallback: UpdateCheckResult = {
-        currentVersion: "v2.2.0",
-        latestVersion: "v2.2.0",
+        currentVersion: "v2.2.1",
+        latestVersion: "v2.2.1",
         hasUpdate: false,
         releaseUrl: "https://github.com/candy-blue/PortableHub/releases",
         channel: "error",

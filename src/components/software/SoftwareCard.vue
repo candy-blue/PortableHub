@@ -4,7 +4,7 @@
     role="button"
     :data-reorder-id="software.id"
     :aria-label="`${software.name}（${isDoubleClickMode ? '双击启动' : '单击启动'}）`"
-    class="group relative flex items-center gap-2.5 px-3 rounded-[var(--surface-radius-card)] glass-surface border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] hover:shadow-[var(--shadow-md)] hover:-translate-y-[1.5px] transition-smooth cursor-pointer select-none overflow-hidden active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+    class="group relative flex items-center gap-3 px-3.5 rounded-[var(--surface-radius-card)] glass-surface border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] hover:shadow-[var(--shadow-md)] hover:-translate-y-[1.5px] transition-smooth cursor-pointer select-none overflow-hidden active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
     :class="[
       cardPaddingClass,
       isDragging ? 'opacity-40 scale-[0.97]' : '',
@@ -18,110 +18,131 @@
     @contextmenu.prevent="handleContextMenu"
     @pointerdown="emit('item-pointerdown', $event, software.id)"
   >
-    <!-- Left: Dynamic Sized App Icon -->
-    <div
-      class="rounded-[var(--surface-radius-well)] flex items-center justify-center shrink-0 overflow-hidden"
-      :class="hasRealIcon ? 'p-1.5 border border-[var(--border-subtle)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]' : 'border font-bold'"
-      :style="iconBoxStyle"
-    >
-      <img
-        v-if="hasRealIcon"
-        :src="iconSrc!"
-        :alt="software.name"
-        class="w-full h-full object-contain"
-        draggable="false"
-        @error="iconFailed = true"
-      />
-      <span v-else>{{ software.name.slice(0, 1).toUpperCase() }}</span>
-    </div>
-
-    <!-- Center: Readable Title & Optional Category -->
-    <div class="min-w-0 flex-1">
-      <div class="flex items-center gap-1.5 min-w-0">
-        <h3
-          class="text-[14.5px] font-semibold leading-snug text-[var(--text-primary)] truncate"
-          :title="software.name"
-        >
-          {{ software.name }}
-        </h3>
-        <span
-          v-if="software.isRunning"
-          class="w-2 h-2 rounded-full bg-[var(--status-running)] ring-2 ring-[var(--status-running-bg)] shrink-0"
-          title="正在运行"
-        ></span>
-      </div>
-
+    <!-- Left: Dynamic Sized App Icon with Running Corner Badge -->
+    <div class="relative shrink-0">
       <div
-        v-if="settingsStore.settings.showCategory || software.isMissing"
-        class="flex items-center gap-1.5 mt-0.5 min-w-0 pr-6"
+        class="rounded-[var(--surface-radius-well)] flex items-center justify-center overflow-hidden"
+        :class="hasRealIcon ? 'p-1.5 border border-[var(--border-subtle)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]' : 'border font-bold'"
+        :style="iconBoxStyle"
       >
-        <span
-          v-if="software.isMissing"
-          class="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--status-missing)] truncate"
-        >
-          <AlertCircle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          路径缺失
-        </span>
-        <span v-else class="text-[12.5px] text-[var(--text-secondary)] truncate">
-          {{ software.categoryName || "其他" }}
-        </span>
-        <Shield
-          v-if="software.runAsAdmin"
-          class="w-3 h-3 text-[var(--accent)] opacity-85 shrink-0"
-          title="以管理员身份运行"
+        <img
+          v-if="hasRealIcon"
+          :src="iconSrc!"
+          :alt="software.name"
+          class="w-full h-full object-contain"
+          draggable="false"
+          @error="iconFailed = true"
         />
+        <span v-else>{{ software.name.slice(0, 1).toUpperCase() }}</span>
+      </div>
+      <span
+        v-if="software.isRunning"
+        class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-[var(--status-running)] ring-2 ring-[var(--bg-surface)] pointer-events-none"
+        title="正在运行"
+      ></span>
+    </div>
+
+    <!-- Right: Full-Width Title + Cross-Fading Bottom Meta/Actions Row -->
+    <div class="min-w-0 flex-1 flex flex-col justify-center gap-1">
+      <h3
+        class="text-[14.5px] font-semibold leading-snug text-[var(--text-primary)] truncate"
+        :title="software.name"
+      >
+        {{ software.name }}
+      </h3>
+
+      <div class="relative h-6 flex items-center min-w-0">
+        <!-- Default Rest Layer: Category / Missing / Admin + Subtle Favorite Star -->
+        <div
+          class="flex items-center justify-between gap-2 w-full min-w-0 transition-all duration-150 ease-[var(--ease-smooth)]"
+          :class="isDropdownOpen
+            ? 'opacity-0 -translate-y-1 pointer-events-none'
+            : 'group-hover:opacity-0 group-hover:-translate-y-1 group-hover:pointer-events-none group-focus-within:opacity-0 group-focus-within:-translate-y-1 group-focus-within:pointer-events-none'"
+        >
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span
+              v-if="software.isMissing"
+              class="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--status-missing)] truncate"
+            >
+              <AlertCircle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              路径缺失
+            </span>
+            <span
+              v-else-if="settingsStore.settings.showCategory"
+              class="text-[12.5px] text-[var(--text-secondary)] truncate"
+            >
+              {{ software.categoryName || "其他" }}
+            </span>
+            <Shield
+              v-if="software.runAsAdmin"
+              class="w-3 h-3 text-[var(--accent)] opacity-85 shrink-0"
+              title="以管理员身份运行"
+            />
+          </div>
+          <Star
+            v-if="software.isFavorite"
+            class="w-3.5 h-3.5 text-[var(--accent)] fill-[var(--accent)] shrink-0"
+            aria-hidden="true"
+          />
+        </div>
+
+        <!-- Hover / Focus Action Layer (zero overlap with title row) -->
+        <div
+          data-no-drag
+          class="absolute inset-0 flex items-center gap-1.5 transition-all duration-150 ease-[var(--ease-smooth)]"
+          :class="isDropdownOpen
+            ? 'opacity-100 translate-y-0 pointer-events-auto'
+            : 'opacity-0 translate-y-1 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto'"
+        >
+          <button
+            data-no-drag
+            type="button"
+            class="h-6 px-2.5 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-medium inline-flex items-center gap-1 shadow-[0_1px_4px_-1px_var(--accent-glow)] transition-quick cursor-pointer shrink-0"
+            title="立即启动"
+            :aria-label="`立即启动 ${software.name}`"
+            @click.stop="handleLaunch(!!$event.ctrlKey)"
+          >
+            <Play class="w-3 h-3 fill-current" aria-hidden="true" />
+            <span>启动</span>
+          </button>
+
+          <button
+            data-no-drag
+            type="button"
+            class="h-6 w-6 rounded-md bg-[var(--bg-pill)] hover:bg-[var(--bg-pill-hover)] border border-[var(--border-subtle)] flex items-center justify-center transition-quick cursor-pointer shrink-0"
+            :title="software.isFavorite ? '取消收藏' : '添加收藏'"
+            :aria-label="software.isFavorite ? `取消收藏 ${software.name}` : `收藏 ${software.name}`"
+            @click.stop="libraryStore.toggleFavorite(software.id)"
+          >
+            <Star
+              class="w-3.5 h-3.5 transition-quick"
+              :class="software.isFavorite
+                ? 'text-[var(--accent)] fill-[var(--accent)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--accent)]'"
+              aria-hidden="true"
+            />
+          </button>
+
+          <NDropdown
+            trigger="click"
+            :options="dropdownOptions"
+            @select="handleMenuSelect"
+            @update:show="(show) => (isDropdownOpen = show)"
+          >
+            <button
+              data-no-drag
+              type="button"
+              class="h-6 w-6 rounded-md bg-[var(--bg-pill)] hover:bg-[var(--bg-pill-hover)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-quick cursor-pointer shrink-0"
+              title="更多操作"
+              :aria-label="`${software.name} 更多操作`"
+              @click.stop
+            >
+              <MoreHorizontal class="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </NDropdown>
+        </div>
       </div>
     </div>
-
-    <!-- Floating Hover Quick-Actions Pill (does not steal title width) -->
-    <div
-      data-no-drag
-      class="absolute top-1.5 right-1.5 flex items-center gap-0.5 px-0.5 py-0.5 rounded-lg bg-[var(--bg-surface)]/85 backdrop-blur-md border border-[var(--border-subtle)] shadow-[var(--shadow-sm)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto transition-opacity z-10"
-    >
-      <button
-        v-if="isDoubleClickMode"
-        data-no-drag
-        type="button"
-        class="w-6 h-5.5 rounded-md flex items-center justify-center text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-quick cursor-pointer"
-        title="立即启动"
-        :aria-label="`立即启动 ${software.name}`"
-        @click.stop="handleLaunch(!!$event.ctrlKey)"
-      >
-        <Play class="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-      </button>
-
-      <NDropdown trigger="click" :options="dropdownOptions" @select="handleMenuSelect">
-        <button
-          data-no-drag
-          type="button"
-          class="w-6 h-5.5 rounded-md flex items-center justify-center text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle-hover)] transition-quick cursor-pointer"
-          title="更多操作"
-          :aria-label="`${software.name} 更多操作`"
-          @click.stop
-        >
-          <MoreHorizontal class="w-4 h-4" aria-hidden="true" />
-        </button>
-      </NDropdown>
-    </div>
-
-    <!-- Bottom-Right Star (leaves full horizontal width for card title) -->
-    <button
-      data-no-drag
-      type="button"
-      @click.stop="libraryStore.toggleFavorite(software.id)"
-      class="absolute bottom-2 right-2 w-6 h-6 rounded-md flex items-center justify-center hover:bg-[var(--bg-subtle-hover)] transition-quick cursor-pointer"
-      :class="software.isFavorite ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'"
-      :title="software.isFavorite ? '取消收藏' : '添加收藏'"
-      :aria-label="software.isFavorite ? `取消收藏 ${software.name}` : `收藏 ${software.name}`"
-    >
-      <Star
-        class="w-4 h-4 transition-quick"
-        :class="software.isFavorite
-          ? 'text-[var(--accent)] fill-[var(--accent)]'
-          : 'text-[var(--text-tertiary)] hover:text-[var(--accent)]'"
-        aria-hidden="true"
-      />
-    </button>
 
     <!-- Right-click Context Menu -->
     <NDropdown
@@ -174,6 +195,7 @@ const dialog = useDialog();
 const message = useMessage();
 
 const iconFailed = ref(false);
+const isDropdownOpen = ref(false);
 const isDoubleClickMode = computed(
   () => settingsStore.settings.launchClickMode === "DoubleClick"
 );
@@ -204,9 +226,9 @@ const iconBoxStyle = computed(() => {
 });
 
 const cardPaddingClass = computed(() => {
-  if (libraryStore.cardSize === "Small") return "min-h-[68px] py-2";
-  if (libraryStore.cardSize === "Large") return "min-h-[88px] py-3.5";
-  return "min-h-[78px] py-2.5";
+  if (libraryStore.cardSize === "Small") return "min-h-[72px] py-2";
+  if (libraryStore.cardSize === "Large") return "min-h-[92px] py-3.5";
+  return "min-h-[82px] py-2.5";
 });
 
 watch(
