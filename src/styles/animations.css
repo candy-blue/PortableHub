@@ -66,9 +66,87 @@
   animation: palette-modal-enter var(--duration-quick) var(--ease-smooth) both;
 }
 
+/* Vue <Transition> — Fade / Category / Grid-List Switch */
+.fade-enter-active {
+  transition: opacity 200ms var(--ease-smooth), transform 200ms var(--ease-smooth);
+}
+.fade-leave-active {
+  transition: opacity 120ms cubic-bezier(0.4, 0, 1, 1), transform 120ms cubic-bezier(0.4, 0, 1, 1);
+}
+.fade-enter-from {
+  opacity: 0;
+  transform: translateY(6px) scale(0.992);
+}
+.fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.995);
+}
+
+/* Vue <Transition> — Main View <-> Settings Page Switch */
+.page-switch-enter-active {
+  transition: opacity 230ms var(--ease-smooth), transform 230ms var(--ease-smooth);
+}
+.page-switch-leave-active {
+  transition: opacity 130ms cubic-bezier(0.4, 0, 1, 1), transform 130ms cubic-bezier(0.4, 0, 1, 1);
+}
+.page-switch-enter-from {
+  opacity: 0;
+  transform: translateY(8px) scale(0.992);
+}
+.page-switch-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.995);
+}
+
+/* Vue <Transition> — Settings Sidebar Tab Switch */
+.settings-tab-enter-active {
+  transition: opacity 180ms var(--ease-smooth), transform 180ms var(--ease-smooth);
+}
+.settings-tab-leave-active {
+  transition: opacity 110ms cubic-bezier(0.4, 0, 1, 1), transform 110ms cubic-bezier(0.4, 0, 1, 1);
+}
+.settings-tab-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.settings-tab-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* Vue <Transition> — Command Palette Overlay & Panel */
+.palette-enter-active,
+.palette-leave-active {
+  transition: opacity 160ms var(--ease-smooth);
+}
+.palette-enter-active .palette-panel,
+.palette-leave-active .palette-panel {
+  transition: opacity 160ms var(--ease-smooth), transform 180ms var(--ease-smooth);
+}
+.palette-enter-from,
+.palette-leave-to {
+  opacity: 0;
+}
+.palette-enter-from .palette-panel,
+.palette-leave-to .palette-panel {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.97);
+}
+
 /* Sidebar Width Transition */
 .sidebar-transition {
   transition: width var(--duration-normal) var(--ease-smooth);
+}
+
+/* User Preference: Disable Animations */
+:root[data-animations="off"] *,
+:root[data-animations="off"] *::before,
+:root[data-animations="off"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 /* Accessibility / Reduced Motion */

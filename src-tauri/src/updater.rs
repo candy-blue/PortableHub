@@ -108,7 +108,7 @@ fn mark_api_rate_limited(seconds: u64) {
     }
 }
 
-pub fn check_for_updates() -> UpdateCheckResult {
+pub fn check_for_updates(prefer_installer: bool) -> UpdateCheckResult {
     let current_ver = current_app_version();
     let current_display = format!("v{}", clean_version_tag(current_ver));
     let mut last_err: Option<String> = None;
@@ -117,7 +117,9 @@ pub fn check_for_updates() -> UpdateCheckResult {
     if !is_api_rate_limited() {
         match fetch_https("api.github.com", RELEASES_API_PATH, true, true) {
             Ok(resp) if resp.status == 200 => {
-                if let Some(parsed) = parse_rest_release_json(&resp.body, current_ver) {
+                if let Some(parsed) =
+                    parse_rest_release_json(&resp.body, current_ver, prefer_installer)
+                {
                     return parsed;
                 }
             }
@@ -186,35 +188,52 @@ pub fn check_for_updates() -> UpdateCheckResult {
     }
 }
 
-fn select_best_asset(assets: &[GithubReleaseAsset]) -> Option<&GithubReleaseAsset> {
-    // Priority 1: Light portable zip
+fn select_best_asset(
+    assets: &[GithubReleaseAsset],
+    prefer_installer: bool,
+) -> Option<&GithubReleaseAsset> {
+    if prefer_installer {
+        // Priority 1 (installed / C: AppData mode): NSIS setup installer executable
+        if let Some(a) = assets.iter().find(|a| {
+            let low = a.name.to_ascii_lowercase();
+            low.ends_with(".exe") && (low.contains("setup") || low.contains("installer"))
+        }) {
+            return Some(a);
+        }
+    }
+
+    // Priority 1 (portable mode) / Priority 2 (fallback): Light portable zip
     if let Some(a) = assets.iter().find(|a| {
         let low = a.name.to_ascii_lowercase();
         low.ends_with(".zip") && low.contains("portable") && low.contains("light")
     }) {
         return Some(a);
     }
-    // Priority 2: Any portable zip
+    // Priority 2/3: Any portable zip
     if let Some(a) = assets.iter().find(|a| {
         let low = a.name.to_ascii_lowercase();
         low.ends_with(".zip") && low.contains("portable")
     }) {
         return Some(a);
     }
-    // Priority 3: Any zip archive
+    // Priority 3/4: Any zip archive
     if let Some(a) = assets
         .iter()
         .find(|a| a.name.to_ascii_lowercase().ends_with(".zip"))
     {
         return Some(a);
     }
-    // Priority 4: Any Windows executable
+    // Final fallback: Any Windows executable
     assets
         .iter()
         .find(|a| a.name.to_ascii_lowercase().ends_with(".exe"))
 }
 
-fn parse_rest_release_json(raw: &str, current_ver: &str) -> Option<UpdateCheckResult> {
+fn parse_rest_release_json(
+    raw: &str,
+    current_ver: &str,
+    prefer_installer: bool,
+) -> Option<UpdateCheckResult> {
     let data: GithubReleaseJson = serde_json::from_str(raw).ok()?;
     let tag_clean = clean_version_tag(&data.tag_name);
     if tag_clean.is_empty() {
@@ -224,7 +243,7 @@ fn parse_rest_release_json(raw: &str, current_ver: &str) -> Option<UpdateCheckRe
     let current_display = format!("v{}", clean_version_tag(current_ver));
     let latest_display = format!("v{}", tag_clean);
     let has_update = is_newer_version(current_ver, &tag_clean);
-    let best_asset = select_best_asset(&data.assets);
+    let best_asset = select_best_asset(&data.assets, prefer_installer);
 
     Some(UpdateCheckResult {
         current_version: current_display,
@@ -666,25 +685,41 @@ mod tests {
     }
 
     #[test]
-    fn parses_github_rest_json_and_picks_portable_light_zip() {
+    fn parses_github_rest_json_and_picks_preferred_asset() {
         let sample = r####"{
-            "tag_name": "v2.1.0",
-            "name": "PortableHub v2.1.0",
-            "body": "### 新增\n- 支持检查更新",
-            "html_url": "https://github.com/candy-blue/PortableHub/releases/tag/v2.1.0",
-            "published_at": "2026-12-31T10:00:00Z",
+            "tag_name": "v2.2.0",
+            "name": "PortableHub v2.2.0",
+            "body": "### 新增\n- 支持安装版与 C 盘数据存储",
+            "html_url": "https://github.com/candy-blue/PortableHub/releases/tag/v2.2.0",
+            "published_at": "2027-01-01T10:00:00Z",
             "assets": [
-                {"name": "PortableHub-Setup.exe", "browser_download_url": "https://example.com/setup.exe", "size": 9000000},
+                {"name": "PortableHub-v2.2.0-Setup-x64.exe", "browser_download_url": "https://example.com/setup.exe", "size": 9000000},
                 {"name": "PortableHub-v2-Portable-Light.zip", "browser_download_url": "https://example.com/light.zip", "size": 3100000}
             ]
         }"####;
 
-        let res = parse_rest_release_json(sample, "2.0.0").unwrap();
-        assert!(res.has_update);
-        assert_eq!(res.latest_version, "v2.1.0");
-        assert_eq!(res.asset_name.as_deref(), Some("PortableHub-v2-Portable-Light.zip"));
-        assert_eq!(res.download_url.as_deref(), Some("https://example.com/light.zip"));
-        assert_eq!(res.channel, "rest-api");
+        let portable_res = parse_rest_release_json(sample, "2.1.0", false).unwrap();
+        assert!(portable_res.has_update);
+        assert_eq!(portable_res.latest_version, "v2.2.0");
+        assert_eq!(
+            portable_res.asset_name.as_deref(),
+            Some("PortableHub-v2-Portable-Light.zip")
+        );
+        assert_eq!(
+            portable_res.download_url.as_deref(),
+            Some("https://example.com/light.zip")
+        );
+        assert_eq!(portable_res.channel, "rest-api");
+
+        let installer_res = parse_rest_release_json(sample, "2.1.0", true).unwrap();
+        assert_eq!(
+            installer_res.asset_name.as_deref(),
+            Some("PortableHub-v2.2.0-Setup-x64.exe")
+        );
+        assert_eq!(
+            installer_res.download_url.as_deref(),
+            Some("https://example.com/setup.exe")
+        );
     }
 
     #[test]

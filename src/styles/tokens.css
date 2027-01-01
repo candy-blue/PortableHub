@@ -70,8 +70,8 @@
   --accent-tint-chrome: rgba(79, 70, 229, 0.06);
 
   /* Scrollbar */
-  --scrollbar-thumb: rgba(15, 23, 42, 0.18);
-  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.32);
+  --scrollbar-thumb: rgba(15, 23, 42, 0.16);
+  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.34);
 
   /* Semantic Status Colors */
   --status-running: #0f7b3f;
@@ -126,8 +126,8 @@
   --text-secondary: #a3adc2;
   --text-tertiary: #737c94;
 
-  --scrollbar-thumb: rgba(255, 255, 255, 0.2);
-  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.34);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.36);
 
   --status-running: #22c55e;
   --status-running-bg: rgba(34, 197, 94, 0.18);
@@ -199,6 +199,9 @@
   --glass-chrome-backdrop: blur(22px) saturate(180%);
   --glass-ribbon-backdrop: blur(14px) saturate(160%);
 
+  --scrollbar-thumb: rgba(15, 23, 42, 0.18);
+  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.38);
+
   --shadow-card: 0 8px 24px -8px rgba(15, 23, 42, 0.09), 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.90), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
   --shadow-md: 0 16px 36px -10px rgba(15, 23, 42, 0.15), 0 4px 12px -4px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.65);
 }
@@ -227,6 +230,9 @@
   --glass-backdrop: blur(18px) saturate(155%);
   --glass-chrome-backdrop: blur(24px) saturate(170%);
   --glass-ribbon-backdrop: blur(14px) saturate(150%);
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.20);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.40);
 
   --shadow-card: 0 10px 28px -8px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
   --shadow-md: 0 18px 40px -10px rgba(0, 0, 0, 0.62), 0 0 24px -8px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.08);

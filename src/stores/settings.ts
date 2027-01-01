@@ -76,6 +76,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   showCategory: true,
   showPinnedBar: true,
   showFooterHints: true,
+  enableAnimations: true,
   pinnedOrder: [],
   autoCheckUpdates: true,
   skippedVersion: null,
@@ -113,6 +114,10 @@ export function applySurfaceStyleAttribute(style?: string | null) {
   document.documentElement.setAttribute("data-surface", valid);
 }
 
+export function applyAnimationsAttribute(enabled: boolean) {
+  document.documentElement.setAttribute("data-animations", enabled ? "on" : "off");
+}
+
 export function applyMicaAttribute(enabled: boolean) {
   if (enabled) {
     document.documentElement.setAttribute("data-mica", "true");
@@ -146,11 +151,13 @@ export const useSettingsStore = defineStore("settings", () => {
         themeStore.isDark,
         settings.value.useMica,
         settings.value.surfaceStyle,
+        settings.value.enableAnimations,
       ] as const,
-    ([hex, isDark, useMica, surfaceStyle]) => {
+    ([hex, isDark, useMica, surfaceStyle, enableAnimations]) => {
       applyAccentVariables(hex, isDark);
       applyMicaAttribute(useMica);
       applySurfaceStyleAttribute(surfaceStyle);
+      applyAnimationsAttribute(enableAnimations !== false);
     },
     { immediate: true }
   );
@@ -176,6 +183,7 @@ export const useSettingsStore = defineStore("settings", () => {
     applyAccentVariables(next.accentColor || "#4f46e5", themeStore.isDark);
     applyMicaAttribute(!!next.useMica);
     applySurfaceStyleAttribute(next.surfaceStyle || "Studio");
+    applyAnimationsAttribute(next.enableAnimations !== false);
   }
 
   async function loadSettings() {
@@ -246,10 +254,10 @@ export const useSettingsStore = defineStore("settings", () => {
 
     if (!isTauri()) {
       const mock: UpdateCheckResult = {
-        currentVersion: "v2.1.0",
-        latestVersion: "v2.1.0",
+        currentVersion: "v2.2.0",
+        latestVersion: "v2.2.0",
         hasUpdate: false,
-        releaseTitle: "v2.1.0",
+        releaseTitle: "v2.2.0",
         releaseNotes: "当前处于浏览器预览模式，桌面端将通过 GitHub 三级免限流通道检查最新版本。",
         releaseUrl: "https://github.com/candy-blue/PortableHub/releases",
         channel: "preview",
@@ -268,8 +276,8 @@ export const useSettingsStore = defineStore("settings", () => {
       return res;
     } catch (err) {
       const fallback: UpdateCheckResult = {
-        currentVersion: "v2.1.0",
-        latestVersion: "v2.1.0",
+        currentVersion: "v2.2.0",
+        latestVersion: "v2.2.0",
         hasUpdate: false,
         releaseUrl: "https://github.com/candy-blue/PortableHub/releases",
         channel: "error",

@@ -93,6 +93,8 @@ pub struct UserSettings {
     pub show_pinned_bar: bool,
     #[serde(default = "default_true")]
     pub show_footer_hints: bool,
+    #[serde(default = "default_true")]
+    pub enable_animations: bool,
     #[serde(default)]
     pub pinned_order: Vec<i64>,
     #[serde(default = "default_true")]
@@ -138,6 +140,7 @@ impl Default for UserSettings {
             show_category: true,
             show_pinned_bar: true,
             show_footer_hints: true,
+            enable_animations: true,
             pinned_order: Vec::new(),
             auto_check_updates: true,
             skipped_version: None,
@@ -284,6 +287,7 @@ mod tests {
         assert!(def.hotkey_enabled);
         assert!(def.close_to_tray);
         assert!(def.auto_check_updates);
+        assert!(def.enable_animations);
         assert!(!def.start_with_windows);
 
         let mut updated = UserSettings::default();
@@ -305,6 +309,7 @@ mod tests {
         updated.accent_color = "#3b82f6".into();
         updated.icon_size = 48;
         updated.show_category = false;
+        updated.enable_animations = false;
         updated.window_width = Some(1280);
         updated.window_height = Some(800);
 
@@ -337,6 +342,7 @@ mod tests {
         assert!(!loaded.hotkey_open_search);
         assert!(loaded.pinned_order.is_empty());
         assert!(loaded.show_pinned_bar);
+        assert!(loaded.enable_animations);
         assert!(loaded.auto_check_updates);
 
         let _ = std::fs::remove_dir_all(&dir);

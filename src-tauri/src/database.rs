@@ -346,6 +346,61 @@ impl DbState {
         Ok(())
     }
 
+    /// Rewrites software icon paths to `icons_dir/<filename>` when the migrated icon file exists
+    /// under the active icons directory (e.g. after migrating legacy data/ to C: AppData).
+    pub fn rebase_icons_dir(&self, icons_dir: &Path) -> Result<usize> {
+        let conn = self.conn.lock().unwrap();
+        let rows: Vec<(i64, String)> = {
+            let mut stmt = conn.prepare(
+                "SELECT Id, IconPath FROM Software WHERE IconPath IS NOT NULL AND TRIM(IconPath) != '';",
+            )?;
+            let iter = stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?;
+            let mut out = Vec::new();
+            for item in iter {
+                out.push(item?);
+            }
+            out
+        };
+
+        let target_norm = icons_dir
+            .to_string_lossy()
+            .replace('/', "\\")
+            .trim_end_matches('\\')
+            .to_ascii_lowercase();
+        let now = Utc::now().to_rfc3339();
+        let mut updated = 0usize;
+
+        for (id, raw_icon) in rows {
+            let p = Path::new(&raw_icon);
+            let parent_norm = p
+                .parent()
+                .map(|d| {
+                    d.to_string_lossy()
+                        .replace('/', "\\")
+                        .trim_end_matches('\\')
+                        .to_ascii_lowercase()
+                })
+                .unwrap_or_default();
+            if parent_norm == target_norm && p.is_file() {
+                continue;
+            }
+            if let Some(file_name) = p.file_name() {
+                let candidate = icons_dir.join(file_name);
+                if candidate.is_file() {
+                    let next_path = candidate.to_string_lossy().into_owned();
+                    if next_path != raw_icon {
+                        conn.execute(
+                            "UPDATE Software SET IconPath = ?1, UpdatedAt = ?2 WHERE Id = ?3;",
+                            params![next_path, now, id],
+                        )?;
+                        updated += 1;
+                    }
+                }
+            }
+        }
+        Ok(updated)
+    }
+
     pub fn toggle_favorite(&self, id: i64) -> Result<bool> {
         let conn = self.conn.lock().unwrap();
         let current: i64 = conn.query_row(
@@ -1039,6 +1094,38 @@ mod tests {
         db.update_software_sort_orders(&reversed_ids).unwrap();
         let reordered = db.get_all_software().unwrap();
         assert_eq!(reordered[0].id, reversed_ids[0]);
+
+        drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rebases_migrated_icon_paths_into_active_icons_dir() {
+        let dir = temp_db_dir("rebase_icons");
+        let db_path = dir.join("PortableHub.db");
+        let new_icons_dir = dir.join("icons");
+        std::fs::create_dir_all(&new_icons_dir).unwrap();
+        let migrated_icon = new_icons_dir.join("abcd1234.png");
+        std::fs::write(&migrated_icon, b"png").unwrap();
+
+        let db = DbState::new(db_path).unwrap();
+        let mut sw = sample_software(1, "C:\\Apps\\Rebase.exe");
+        sw.name = "RebaseApp".into();
+        sw.icon_path = Some("D:\\OldPortable\\data\\icons\\abcd1234.png".into());
+        let added = db.add_software(sw).unwrap();
+
+        let updated = db.rebase_icons_dir(&new_icons_dir).unwrap();
+        assert_eq!(updated, 1);
+
+        let all = db.get_all_software().unwrap();
+        let found = all.iter().find(|s| s.id == added.id).unwrap();
+        assert_eq!(
+            found.icon_path.as_deref(),
+            Some(migrated_icon.to_string_lossy().as_ref())
+        );
+
+        // Running a second time is a no-op
+        assert_eq!(db.rebase_icons_dir(&new_icons_dir).unwrap(), 0);
 
         drop(db);
         let _ = std::fs::remove_dir_all(&dir);

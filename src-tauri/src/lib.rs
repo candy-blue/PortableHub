@@ -738,10 +738,16 @@ fn hide_main_window(app: tauri::AppHandle, settings: State<'_, SettingsState>) {
 }
 
 #[tauri::command]
-async fn check_for_updates(settings: State<'_, SettingsState>) -> Result<UpdateCheckResult, String> {
-    let res = tauri::async_runtime::spawn_blocking(updater::check_for_updates)
-        .await
-        .map_err(|e| e.to_string())?;
+async fn check_for_updates(
+    paths: State<'_, AppPaths>,
+    settings: State<'_, SettingsState>,
+) -> Result<UpdateCheckResult, String> {
+    let prefer_installer = !paths.is_portable;
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        updater::check_for_updates(prefer_installer)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
 
     if res.error_message.is_none() {
         let mut cur = settings.get();
@@ -975,11 +981,45 @@ fn open_folder(path: String) -> Result<(), String> {
     }
 }
 
+fn copy_legacy_data_dir(src_dir: &Path, dest_dir: &Path) {
+    let _ = std::fs::create_dir_all(dest_dir);
+    for file_name in ["PortableHub.db", "settings.json"] {
+        let src_file = src_dir.join(file_name);
+        let dest_file = dest_dir.join(file_name);
+        if src_file.is_file() && !dest_file.exists() {
+            let _ = std::fs::copy(&src_file, &dest_file);
+        }
+    }
+    let src_icons = src_dir.join("icons");
+    if src_icons.is_dir() {
+        let dest_icons = dest_dir.join("icons");
+        let _ = std::fs::create_dir_all(&dest_icons);
+        if let Ok(entries) = std::fs::read_dir(&src_icons) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.is_file() {
+                    if let Some(name) = p.file_name() {
+                        let dst = dest_icons.join(name);
+                        if !dst.exists() {
+                            let _ = std::fs::copy(&p, &dst);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn resolve_app_paths(app: &tauri::AppHandle) -> AppPaths {
-    // 1. Check portable mode: data/ directory or data/PortableHub.db next to executable
-    if let Ok(exe_dir) = std::env::current_exe().map(|p| p.parent().unwrap_or(&p).to_path_buf()) {
-        let data_dir = exe_dir.join("data");
-        if data_dir.is_dir() || data_dir.join("PortableHub.db").exists() {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()));
+
+    // 1. Opt-in portable mode: only activate when `portable.flag` exists next to the executable
+    if let Some(ref dir) = exe_dir {
+        if dir.join("portable.flag").is_file() {
+            let data_dir = dir.join("data");
+            let _ = std::fs::create_dir_all(&data_dir);
             return AppPaths {
                 db_path: data_dir.join("PortableHub.db"),
                 icons_dir: data_dir.join("icons"),
@@ -989,15 +1029,38 @@ fn resolve_app_paths(app: &tauri::AppHandle) -> AppPaths {
         }
     }
 
-    // 2. Default to AppData
-    let base = app
-        .path()
-        .app_data_dir()
-        .unwrap_or_else(|_| PathBuf::from("."));
+    // 2. Default C: drive AppData directory (%APPDATA%\PortableHub)
+    let tauri_app_data = app.path().app_data_dir().ok();
+    let target_dir = std::env::var_os("APPDATA")
+        .map(|base| PathBuf::from(base).join("PortableHub"))
+        .or_else(|| tauri_app_data.clone())
+        .unwrap_or_else(|| PathBuf::from("."));
+    let _ = std::fs::create_dir_all(&target_dir);
+
+    // 3. One-time lossless migration from legacy local `data/` or `com.candyblue.portablehub`
+    if !target_dir.join("PortableHub.db").exists() {
+        let mut legacy_candidates: Vec<PathBuf> = Vec::new();
+        if let Some(ref dir) = exe_dir {
+            legacy_candidates.push(dir.join("data"));
+        }
+        if let Some(ref old_tauri_dir) = tauri_app_data {
+            if old_tauri_dir != &target_dir {
+                legacy_candidates.push(old_tauri_dir.clone());
+            }
+        }
+
+        for candidate in legacy_candidates {
+            if candidate.join("PortableHub.db").is_file() {
+                copy_legacy_data_dir(&candidate, &target_dir);
+                break;
+            }
+        }
+    }
+
     AppPaths {
-        db_path: base.join("PortableHub.db"),
-        icons_dir: base.join("icons"),
-        settings_path: base.join("settings.json"),
+        db_path: target_dir.join("PortableHub.db"),
+        icons_dir: target_dir.join("icons"),
+        settings_path: target_dir.join("settings.json"),
         is_portable: false,
     }
 }
@@ -1070,6 +1133,7 @@ pub fn run() {
 
             let db_state =
                 DbState::new(paths.db_path.clone()).expect("Failed to initialize SQLite database");
+            let _ = db_state.rebase_icons_dir(&paths.icons_dir);
 
             let settings_state = SettingsState::load(paths.settings_path.clone());
             let mut current_settings = settings_state.get();

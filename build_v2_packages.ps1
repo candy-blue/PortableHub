@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("Light", "Offline", "All")]
+    [ValidateSet("Light", "Installer", "Offline", "All")]
     [string]$Mode = "Light",
 
     [string]$FixedRuntimePath = "",
@@ -11,8 +11,13 @@ $ErrorActionPreference = "Stop"
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $scriptDir
 
+$appVersion = ((Get-Content -Raw -Path (Join-Path $scriptDir "package.json") -Encoding UTF8) | ConvertFrom-Json).version
+if ([string]::IsNullOrWhiteSpace($appVersion)) {
+    $appVersion = "2.2.0"
+}
+
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  PortableHub 2.0 Packaging Script (Mode: $Mode)" -ForegroundColor Cyan
+Write-Host "  PortableHub v$appVersion Packaging Script (Mode: $Mode)" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 # 1. Build frontend if needed
@@ -94,9 +99,6 @@ function New-CleanPortableZip {
         Remove-Item -Recurse -Force $stageDir
     }
     New-Item -ItemType Directory -Path $stageDir | Out-Null
-    $emptyDataDir = Join-Path $stageDir "data"
-    New-Item -ItemType Directory -Path $emptyDataDir | Out-Null
-    Set-Content -Path (Join-Path $emptyDataDir ".portable") -Value "" -NoNewline
 
     Copy-Item -Path $BinSource -Destination (Join-Path $stageDir "PortableHub.exe") -Force
 
@@ -112,13 +114,18 @@ function New-CleanPortableZip {
 }
 
 function Build-LightVersion {
+    param([switch]$ReuseBinary)
+
     Write-Host "`n----------------------------------------------------------" -ForegroundColor Green
     Write-Host "  Building: Light Version (No embedded WebView2)" -ForegroundColor Green
     Write-Host "----------------------------------------------------------" -ForegroundColor Green
 
-    if (-not $SkipCargoBuild) {
+    if (-not $SkipCargoBuild -and -not $ReuseBinary) {
         Write-Host "Building Tauri release binary..." -ForegroundColor Gray
         pnpm tauri build --no-bundle
+        if ($LASTEXITCODE -ne 0) {
+            throw "Tauri release build failed!"
+        }
     }
 
     $binSource = Get-ReleaseExePath
@@ -133,6 +140,34 @@ function Build-LightVersion {
         Write-Host ">> [SUCCESS] Light Portable Package: $zipPath ($([math]::Round($sizeMB, 2)) MB)" -ForegroundColor Green
     } else {
         Write-Error "Release executable not found in src-tauri/target/release!"
+    }
+}
+
+function Build-InstallerVersion {
+    Write-Host "`n----------------------------------------------------------" -ForegroundColor Yellow
+    Write-Host "  Building: Windows NSIS Installer (Setup-x64.exe)" -ForegroundColor Yellow
+    Write-Host "----------------------------------------------------------" -ForegroundColor Yellow
+
+    if (-not $SkipCargoBuild) {
+        Write-Host "Building Tauri NSIS installer..." -ForegroundColor Gray
+        pnpm tauri build --bundles nsis
+        if ($LASTEXITCODE -ne 0) {
+            throw "Tauri NSIS installer build failed!"
+        }
+    }
+
+    $nsisDir = Join-Path $scriptDir "src-tauri\target\release\bundle\nsis"
+    $setupExe = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+
+    if ($setupExe) {
+        $destInstaller = Join-Path $releaseDir "PortableHub-v$appVersion-Setup-x64.exe"
+        Copy-Item -Path $setupExe.FullName -Destination $destInstaller -Force
+        $sizeMB = (Get-Item $destInstaller).Length / 1MB
+        Write-Host ">> [SUCCESS] Windows Installer: $destInstaller ($([math]::Round($sizeMB, 2)) MB)" -ForegroundColor Green
+    } else {
+        throw "NSIS installer (*-setup.exe) not found in $nsisDir!"
     }
 }
 
@@ -178,10 +213,14 @@ function Build-OfflineVersion {
 }
 
 try {
-    if ($Mode -eq "Light" -or $Mode -eq "All") {
+    if ($Mode -eq "All") {
+        Build-InstallerVersion
+        Build-LightVersion -ReuseBinary
+    } elseif ($Mode -eq "Installer") {
+        Build-InstallerVersion
+    } elseif ($Mode -eq "Light") {
         Build-LightVersion
-    }
-    if ($Mode -eq "Offline" -or $Mode -eq "All") {
+    } elseif ($Mode -eq "Offline") {
         Build-OfflineVersion
     }
 }

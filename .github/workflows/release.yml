@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release Tag (e.g. v2.0.0)'
+        description: 'Release Tag (e.g. v2.2.0)'
         required: false
-        default: 'v2.0.0'
+        default: 'v2.2.0'
 
 permissions:
   contents: write
@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -50,9 +52,9 @@ jobs:
       - name: Run Rust unit tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
-      - name: Package Light Portable release
+      - name: Package Installer & Light Portable releases
         shell: pwsh
-        run: pwsh -File build_v2_packages.ps1 -Mode Light
+        run: pwsh -File build_v2_packages.ps1 -Mode All
 
       - name: Determine Release Tag
         id: get_tag
@@ -64,18 +66,64 @@ jobs:
           } elseif ("${{ inputs.tag_name }}") {
             $tag = "${{ inputs.tag_name }}"
           } else {
-            $tag = "v2.0.0"
+            $tag = "v$( (Get-Content -Raw package.json | ConvertFrom-Json).version )"
           }
           echo "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: Extract Release Notes
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          $tag = "${{ steps.get_tag.outputs.tag }}"
+          $notesBody = ""
+
+          $tagLines = git tag -l --format='%(contents)' "$tag" 2>$null
+          if ($LASTEXITCODE -eq 0 -and $tagLines) {
+            $candidate = ($tagLines -join "`n").Trim()
+            $isTrivial = ($candidate -eq $tag) -or ($candidate -match "^(?i)release\s+$([regex]::Escape($tag))\s*$")
+            if (-not [string]::IsNullOrWhiteSpace($candidate) -and -not $isTrivial) {
+              $notesBody = $candidate
+            }
+          }
+
+          if ([string]::IsNullOrWhiteSpace($notesBody)) {
+            $prevTag = git describe --tags --abbrev=0 "$tag^" 2>$null
+            if ($prevTag) {
+              $commits = git log "$prevTag..HEAD" --pretty=format:"- %s" --no-merges
+            } else {
+              $commits = git log -n 20 --pretty=format:"- %s" --no-merges
+            }
+            $notesBody = "### 更新内容`n" + ($commits -join "`n")
+          }
+
+          $footer = @"
+
+---
+
+### 📦 下载版本说明
+
+- **Windows 安装版**（推荐）：``PortableHub-$tag-Setup-x64.exe`` — 简体中文安装向导，自动创建开始菜单/桌面快捷方式，升级直接覆盖安装即可。
+- **便携压缩版**：``PortableHub-v2-Portable-Light.zip`` — 解压即用，依赖系统内置 WebView2 运行时（Windows 10/11 默认自带）。
+- **单文件可执行**：``PortableHub.exe`` — 适合直接替换旧版便携程序。
+
+> 数据目录默认位于 C 盘 ``%APPDATA%\PortableHub``，升级/重装均会保留全部数据与设置；如需将数据存放在程序同级 ``data/`` 目录，在 ``PortableHub.exe`` 同级创建空文件 ``portable.flag`` 即可。
+"@
+
+          $fullNotes = "$notesBody`n$footer"
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText((Join-Path $PWD "release_notes.md"), $fullNotes, $utf8NoBom)
+          Write-Host "Generated release_notes.md for $tag"
 
       - name: Publish Release to GitHub
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.get_tag.outputs.tag }}
+          body_path: release_notes.md
           files: |
+            release/PortableHub-*-Setup-x64.exe
             release/PortableHub-v2-Portable-Light.zip
             release/PortableHub-v2-Light/PortableHub.exe
-          generate_release_notes: true
+          generate_release_notes: false
           draft: false
           prerelease: false
         env:

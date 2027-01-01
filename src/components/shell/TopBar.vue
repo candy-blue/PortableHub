@@ -1,9 +1,21 @@
 <template>
   <div
-    class="h-8 w-full flex items-center justify-end bg-[var(--bg-chrome)] glass-chrome select-none shrink-0 z-30"
+    class="h-9 w-full flex items-center justify-between bg-[var(--bg-chrome)] glass-chrome select-none shrink-0 z-30"
     data-tauri-drag-region
     @dblclick="toggleMaximize"
   >
+    <!-- Left: App Logo & Title in Caption Bar -->
+    <div class="pl-3.5 flex items-center gap-2 pointer-events-none shrink-0">
+      <img
+        :src="appLogo"
+        alt="PortableHub"
+        class="w-4.5 h-4.5 rounded-[5px] object-contain shrink-0"
+      />
+      <span class="text-[13px] font-semibold tracking-tight text-[var(--text-primary)]">
+        PortableHub
+      </span>
+    </div>
+
     <!-- Right: Native-Feel Caption Controls -->
     <div class="flex items-center h-full shrink-0">
       <button
@@ -42,6 +54,7 @@
 <script setup lang="ts">
 import { Minus, Square, X } from "@lucide/vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import appLogo from "@/assets/app.png";
 
 async function minimizeWindow() {
   try {

@@ -67,8 +67,10 @@
 
     <!-- Main Centered Content Scroll Area -->
     <main class="app-scroll flex-1 overflow-y-auto px-8 py-6">
-      <div class="max-w-[820px] mx-auto space-y-5 pb-12">
-        <!-- 1. 外观 -->
+      <div class="max-w-[820px] mx-auto pb-12">
+        <Transition name="settings-tab" mode="out-in" :css="settingsStore.settings.enableAnimations">
+          <div :key="activeSection" class="space-y-5">
+            <!-- 1. 外观 -->
         <template v-if="activeSection === 'appearance'">
           <div class="space-y-1">
             <h1 class="text-[22px] font-bold tracking-tight text-[var(--text-primary)]">外观</h1>
@@ -415,6 +417,19 @@
                 @update:value="val => updateSimple({ showCategory: val })"
               />
             </div>
+
+            <div class="h-px bg-[var(--border-subtle)]"></div>
+
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <div class="text-[14.5px] font-medium text-[var(--text-primary)]">界面切换动画</div>
+                <div class="text-[13px] text-[var(--text-secondary)]">开启标签页、设置页、快速启动面板与卡片过渡动画</div>
+              </div>
+              <NSwitch
+                :value="settingsStore.settings.enableAnimations"
+                @update:value="val => updateSimple({ enableAnimations: val })"
+              />
+            </div>
           </section>
         </template>
 
@@ -759,10 +774,10 @@
               <ShieldCheck class="w-5 h-5 text-[var(--status-running)] shrink-0 mt-0.5" aria-hidden="true" />
               <div class="space-y-1">
                 <div class="text-[15px] font-semibold text-[var(--text-primary)]">
-                  {{ dataInfo?.isPortable ? "完全便携模式已生效 (data/)" : "本地应用数据模式 (AppData)" }}
+                  {{ dataInfo?.isPortable ? "便携模式已启用 (程序同级 data/)" : "本地数据目录已就绪（C 盘 AppData）" }}
                 </div>
                 <div class="text-[13px] text-[var(--text-secondary)] leading-relaxed">
-                  所有软件索引、高清图标缓存与个性化设置均独立存储，绝不修改你的便携软件本体。
+                  默认存储在 C 盘 AppData，重装或升级版本不会丢失软件索引与设置；在程序同级新建 <code class="px-1 py-0.5 rounded bg-[var(--bg-pill)] font-mono text-[12px]">portable.flag</code> 可切换为便携目录模式。
                 </div>
               </div>
             </div>
@@ -1032,7 +1047,7 @@
                       <template #icon>
                         <Download class="w-3.5 h-3.5" aria-hidden="true" />
                       </template>
-                      下载便携版更新包
+                      {{ settingsStore.updateInfo.assetName?.toLowerCase().endsWith('.exe') ? '下载安装版更新' : '下载便携版更新包' }}
                       <span v-if="settingsStore.updateInfo.assetSize" class="ml-1 opacity-85">
                         ({{ formatBytes(settingsStore.updateInfo.assetSize) }})
                       </span>
@@ -1061,7 +1076,7 @@
                 >{{ settingsStore.updateInfo.releaseNotes }}</div>
 
                 <div class="text-[12.5px] text-[var(--text-secondary)]">
-                  提示：下载新版便携包后，只需将新的 <code class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] font-mono">PortableHub.exe</code> 覆盖原文件，同级 <code class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] font-mono">data/</code> 数据目录会自动完整保留。
+                  提示：安装版直接运行覆盖安装即可；便携版替换 <code class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] font-mono">PortableHub.exe</code> 即可。默认存储在 C 盘 AppData 的数据与设置会自动完整保留。
                 </div>
               </template>
 
@@ -1111,6 +1126,8 @@
             </div>
           </section>
         </template>
+          </div>
+        </Transition>
       </div>
     </main>
   </div>
@@ -1356,7 +1373,7 @@ const currentThemeLabel = computed(() => {
   return found ? found.label : "浅色";
 });
 
-const appVersion = computed(() => dataInfo.value?.appVersion || "2.1.0");
+const appVersion = computed(() => dataInfo.value?.appVersion || "2.2.0");
 
 function formatHotkeyDisplay(spec: string): string {
   return (spec || DEFAULT_HOTKEY).replace(/\+/g, " + ");

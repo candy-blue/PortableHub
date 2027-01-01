@@ -110,6 +110,7 @@ export interface UserSettings {
   showCategory: boolean;
   showPinnedBar: boolean;
   showFooterHints: boolean;
+  enableAnimations: boolean;
   pinnedOrder: number[];
   autoCheckUpdates: boolean;
   skippedVersion?: string | null;

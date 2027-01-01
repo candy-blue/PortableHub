@@ -1,21 +1,22 @@
 <template>
-  <div
-    v-if="libraryStore.isCommandPaletteOpen"
-    class="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4 select-none"
-    role="dialog"
-    aria-modal="true"
-    aria-label="PortableHub 快速启动"
-  >
-    <!-- Backdrop -->
+  <Transition name="palette" :css="settingsStore.settings.enableAnimations">
     <div
-      class="fixed inset-0 bg-[var(--bg-overlay)] backdrop-blur-xs animate-palette-backdrop"
-      @click="close"
-    ></div>
-
-    <!-- Spotlight Modal (Reference Image 1) -->
-    <div
-      class="animate-palette-modal relative w-full max-w-[660px] rounded-[var(--surface-radius-panel)] border border-[var(--border-strong)] bg-[var(--bg-surface)] glass-chrome shadow-[var(--shadow-lg)] overflow-hidden z-10 flex flex-col"
+      v-if="libraryStore.isCommandPaletteOpen"
+      class="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4 select-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label="PortableHub 快速启动"
     >
+      <!-- Backdrop -->
+      <div
+        class="fixed inset-0 bg-[var(--bg-overlay)] backdrop-blur-xs"
+        @click="close"
+      ></div>
+
+      <!-- Spotlight Modal (Reference Image 1) -->
+      <div
+        class="palette-panel relative w-full max-w-[660px] rounded-[var(--surface-radius-panel)] border border-[var(--border-strong)] bg-[var(--bg-surface)] glass-chrome shadow-[var(--shadow-lg)] overflow-hidden z-10 flex flex-col"
+      >
       <!-- Subtle Top Accent Strip -->
       <div
         class="h-[2.5px] w-full shrink-0"
@@ -117,7 +118,10 @@
       </div>
 
       <!-- Results List -->
-      <div class="app-scroll max-h-[340px] overflow-y-auto px-2.5 pb-2.5 space-y-0.5">
+      <div
+        ref="resultsListRef"
+        class="app-scroll max-h-[340px] overflow-y-auto px-2.5 pb-2.5 space-y-0.5"
+      >
         <div
           v-if="results.length === 0"
           class="py-12 text-center text-[14px] text-[var(--text-tertiary)]"
@@ -128,8 +132,9 @@
         <div
           v-for="(item, index) in results"
           :key="item.id"
+          :data-palette-index="index"
           @click="selectAndLaunch(item)"
-          @mouseenter="selectedIndex = index"
+          @mousemove="onItemMouseMove(index)"
           class="relative flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-quick overflow-hidden"
           :class="selectedIndex === index
             ? 'bg-[var(--accent-soft)]'
@@ -212,8 +217,9 @@
           <span>设置</span>
         </button>
       </div>
+      </div>
     </div>
-  </div>
+  </Transition>
 </template>
 
 <script setup lang="ts">
@@ -222,16 +228,20 @@ import { useMessage } from "naive-ui";
 import { Search, X, ChevronRight, Settings, LayoutGrid } from "@lucide/vue";
 import appLogo from "@/assets/app.png";
 import { useLibraryStore } from "@/stores/library";
+import { useSettingsStore } from "@/stores/settings";
 import { getAvatarTone, resolveIconSrc } from "@/utils/icon";
 import type { Software } from "@/types";
 import PinyinMatch from "pinyin-match";
 
 const libraryStore = useLibraryStore();
+const settingsStore = useSettingsStore();
 const message = useMessage();
 const query = ref("");
 const selectedIndex = ref(0);
 const searchInputRef = ref<HTMLInputElement | null>(null);
+const resultsListRef = ref<HTMLElement | null>(null);
 const brokenIcons = ref<Set<string>>(new Set());
+let ignoreMouseSelectUntil = 0;
 
 function getItemIconSrc(item: Software): string | null {
   return resolveIconSrc(item.iconPath, item.iconCacheBust);
@@ -293,6 +303,9 @@ watch(
       query.value = "";
       selectedIndex.value = 0;
       nextTick(() => {
+        if (resultsListRef.value) {
+          resultsListRef.value.scrollTop = 0;
+        }
         searchInputRef.value?.focus();
       });
     }
@@ -301,7 +314,27 @@ watch(
 
 watch(query, () => {
   selectedIndex.value = 0;
+  nextTick(() => {
+    if (resultsListRef.value) {
+      resultsListRef.value.scrollTop = 0;
+    }
+  });
 });
+
+watch(selectedIndex, idx => {
+  if (!libraryStore.isCommandPaletteOpen) return;
+  nextTick(() => {
+    const el = resultsListRef.value?.querySelector<HTMLElement>(`[data-palette-index="${idx}"]`);
+    el?.scrollIntoView({ block: "nearest" });
+  });
+});
+
+function onItemMouseMove(index: number) {
+  if (Date.now() < ignoreMouseSelectUntil) return;
+  if (selectedIndex.value !== index) {
+    selectedIndex.value = index;
+  }
+}
 
 function close() {
   libraryStore.isCommandPaletteOpen = false;
@@ -315,6 +348,7 @@ function openSettings() {
 
 function navigate(direction: number) {
   if (results.value.length === 0) return;
+  ignoreMouseSelectUntil = Date.now() + 180;
   const count = results.value.length;
   selectedIndex.value = (selectedIndex.value + direction + count) % count;
 }

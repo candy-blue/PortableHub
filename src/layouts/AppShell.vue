@@ -6,33 +6,23 @@
     <!-- Slim Frameless Window Caption Bar -->
     <TopBar />
 
-    <!-- Full-Page Settings View (Reference Image 4) -->
-    <SettingsView
-      v-if="libraryStore.isSettingsModalOpen"
-      @back="libraryStore.isSettingsModalOpen = false"
-    />
+    <Transition name="page-switch" mode="out-in" :css="settingsStore.settings.enableAnimations">
+      <!-- Full-Page Settings View -->
+      <SettingsView
+        v-if="libraryStore.isSettingsModalOpen"
+        key="settings"
+        @back="libraryStore.isSettingsModalOpen = false"
+      />
 
-    <!-- Main App Center View -->
-    <template v-else>
-      <!-- 1. Compact Single-Row Top Toolbar -->
-      <header
-        class="px-6 py-2.5 bg-[var(--bg-chrome)] glass-chrome border-b border-[var(--border-subtle)] flex items-center gap-4 shrink-0"
-        style="background-image: var(--chrome-bg-image);"
-      >
-        <!-- Brand Identity (Original app.png) -->
-        <div class="flex items-center gap-2.5 shrink-0">
-          <img
-            :src="appLogo"
-            alt="PortableHub"
-            class="w-8 h-8 rounded-lg object-contain shrink-0"
-          />
-          <span class="text-[17px] font-bold tracking-tight text-[var(--text-primary)]">
-            PortableHub
-          </span>
-        </div>
-
-        <!-- Search Input with Ctrl+K Trigger -->
-        <div class="flex-1 max-w-[440px] min-w-[180px]">
+      <!-- Main App Center View -->
+      <div v-else key="main" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+        <!-- 1. Compact Single-Row Top Toolbar -->
+        <header
+          class="px-6 py-2.5 bg-[var(--bg-chrome)] glass-chrome border-b border-[var(--border-subtle)] flex items-center gap-4 shrink-0"
+          style="background-image: var(--chrome-bg-image);"
+        >
+          <!-- Search Input with Ctrl+K Trigger -->
+          <div class="flex-1 max-w-[480px] min-w-[180px]">
           <div
             class="h-10 px-3.5 rounded-[var(--surface-radius-btn)] bg-[var(--bg-surface)] glass-surface border border-[var(--border-strong)] shadow-[var(--search-inner-shadow)] focus-within:border-[var(--accent)] focus-within:ring-3 focus-within:ring-[var(--accent-soft)] focus-within:shadow-[0_0_0_1px_var(--accent),0_4px_12px_-4px_var(--accent-glow)] flex items-center gap-2.5 transition-quick"
           >
@@ -380,7 +370,7 @@
             </span>
           </div>
 
-          <Transition name="fade" mode="out-in">
+          <Transition name="fade" mode="out-in" :css="settingsStore.settings.enableAnimations">
             <SoftwareGrid
               v-if="libraryStore.viewMode === 'Grid'"
               :key="'grid-' + libraryStore.selectedNav + '-' + libraryStore.selectedCategoryId"
@@ -406,18 +396,10 @@
           </span>
           <span class="hidden sm:inline w-px h-3.5 bg-[var(--border-subtle)]" aria-hidden="true"></span>
           <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <kbd class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-primary)]">Ctrl + K</kbd>
-            <span>快速启动</span>
-          </span>
-          <span class="hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap">
             <kbd class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-primary)]">Ctrl + F</kbd>
             <span>搜索</span>
           </span>
-          <span class="hidden md:inline-flex items-center gap-1.5 whitespace-nowrap">
-            <kbd class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-primary)]">Enter</kbd>
-            <span>启动</span>
-          </span>
-          <span class="hidden lg:inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span class="hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap">
             <kbd class="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-primary)]">右键</kbd>
             <span>更多操作</span>
           </span>
@@ -436,7 +418,8 @@
           </button>
         </div>
       </footer>
-    </template>
+      </div>
+    </Transition>
 
     <!-- Native Drag-and-Drop Overlay -->
     <Transition name="fade">
@@ -485,7 +468,6 @@ import {
   Trash2,
   ArrowUpCircle,
 } from "@lucide/vue";
-import appLogo from "@/assets/app.png";
 import TopBar from "@/components/shell/TopBar.vue";
 import SoftwareGrid from "@/components/software/SoftwareGrid.vue";
 import SoftwareList from "@/components/software/SoftwareList.vue";
