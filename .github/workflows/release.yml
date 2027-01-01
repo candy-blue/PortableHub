@@ -77,12 +77,18 @@ jobs:
           $tag = "${{ steps.get_tag.outputs.tag }}"
           $notesBody = ""
 
-          $tagLines = git tag -l --format='%(contents)' "$tag" 2>$null
-          if ($LASTEXITCODE -eq 0 -and $tagLines) {
-            $candidate = ($tagLines -join "`n").Trim()
-            $isTrivial = ($candidate -eq $tag) -or ($candidate -match "^(?i)release\s+$([regex]::Escape($tag))\s*$")
-            if (-not [string]::IsNullOrWhiteSpace($candidate) -and -not $isTrivial) {
-              $notesBody = $candidate
+          # actions/checkout@v4 can overwrite refs/tags/<tag> with the peeled commit SHA;
+          # force-fetch the tag ref so annotated tag messages stay intact.
+          git fetch origin --force "refs/tags/${tag}:refs/tags/${tag}" 2>$null
+          $objType = (git cat-file -t "refs/tags/$tag" 2>$null)
+          if ($LASTEXITCODE -eq 0 -and "$objType".Trim() -eq "tag") {
+            $tagLines = git for-each-ref --format='%(contents)' "refs/tags/$tag" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $tagLines) {
+              $candidate = ($tagLines -join "`n").Trim()
+              $isTrivial = ($candidate -eq $tag) -or ($candidate -match "^(?i)release\s+$([regex]::Escape($tag))\s*$")
+              if (-not [string]::IsNullOrWhiteSpace($candidate) -and -not $isTrivial) {
+                $notesBody = $candidate
+              }
             }
           }
 
